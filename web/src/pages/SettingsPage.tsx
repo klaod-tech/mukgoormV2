@@ -137,7 +137,7 @@ function AccountSection() {
       {asking && (
         <ConfirmDialog
           title="정말 탈퇴할까요?"
-          description="계정 정보가 지워지고, 되돌릴 수 없어요."
+          description="계정 정보와 이 브라우저에 저장한 일정이 지워지고, 되돌릴 수 없어요."
           confirmLabel="탈퇴하기"
           busy={busy}
           onCancel={() => setAsking(false)}

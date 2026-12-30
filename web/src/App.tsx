@@ -11,6 +11,7 @@ import { FeaturePage } from './pages/FeaturePage'
 import { FeaturesPage } from './pages/FeaturesPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
+import { SchedulePage } from './pages/SchedulePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SignupPage } from './pages/SignupPage'
 
@@ -29,6 +30,7 @@ export function App() {
               <Route element={<Shell />}>
                 <Route path="/" element={<ChatPage />} />
                 <Route path="/features" element={<FeaturesPage />} />
+                <Route path="/features/schedule" element={<SchedulePage />} />
                 <Route path="/features/:id" element={<FeaturePage />} />
                 <Route path="/settings" element={<Navigate to="/settings/appearance" replace />} />
                 <Route path="/settings/:section" element={<SettingsPage />} />

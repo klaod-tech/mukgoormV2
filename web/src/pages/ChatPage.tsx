@@ -6,7 +6,7 @@ import { useAuth } from '../features/auth/authContext'
 import type { Chat } from '../features/chat/useChat'
 import { usePageTitle } from '../lib/usePageTitle'
 
-const SUGGESTIONS = ['어떤 기능이 있어?', ...FEATURES.slice(0, 2).map(({ label }) => `${label} 열어줘`)]
+const SUGGESTIONS = ['어떤 기능이 있어?', ...FEATURES.slice(0, 1).map(({ label }) => `${label} 열어줘`)]
 
 /** 로그인하면 처음 나오는 화면. 말로 기능을 꺼내거나 메뉴의 '기능'에서 고른다. */
 export function ChatPage() {

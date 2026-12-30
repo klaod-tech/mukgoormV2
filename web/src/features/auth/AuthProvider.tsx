@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ApiError } from '../../lib/api'
+import { clearSchedules } from '../schedule/scheduleStore'
 import { authApi, IS_TRIAL, type User } from './authApi'
 import { AuthContext, type AuthState } from './authContext'
 
@@ -80,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       withdraw: async () => {
         await signedIn(authApi.withdraw())
+        if (user) clearSchedules(user.email)
         setUser(null)
       },
     }
