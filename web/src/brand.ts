@@ -1,9 +1,9 @@
 /** 앱 이름과 소개 문구. 주제가 정해지면 여기만 고친다 (index.html의 title은 따로). */
 export const BRAND = {
   name: 'mukgoorm',
-  sub: '주제 준비 중',
-  headline: ['필요한 기능을,', '한곳에서 편하게.'],
-  lead: '여러 기능을 하나로 모으는 앱을 만들고 있어요.',
+  sub: 'AI 비서',
+  headline: ['말로 부탁하고,', '한곳에서 편하게.'],
+  lead: '대화로 필요한 기능을 꺼내 쓰는 AI 비서를 만들고 있어요.',
   /**
    * 로그인 화면의 대표 이미지. 파일은 web/public/images/에 둔다 (움직이는 WebP·GIF도 된다).
    * still은 기기에서 '동작 줄이기'를 켠 사람에게 보일 멈춘 그림. null이면 칸을 비워 둔다.

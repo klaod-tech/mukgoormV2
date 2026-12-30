@@ -10,6 +10,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.open = false
 }
 window.scrollTo = vi.fn()
+Element.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
   cleanup()
