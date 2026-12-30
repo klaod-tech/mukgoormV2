@@ -4,7 +4,7 @@ import { focusFirstError, Field } from '../components/Field'
 import { AuthLayout, TrialNote } from '../features/auth/AuthLayout'
 import { useAuth } from '../features/auth/authContext'
 import { emailError } from '../features/auth/validation'
-import { errorMessage } from '../lib/api'
+import { ApiError, errorMessage } from '../lib/api'
 
 /** 로컬 개발(npm run dev)에서만 admin을 개발용 계정(infra/dev-account.sql)으로 바꾼다. 배포본에는 들어가지 않는다. */
 const accountEmail = (typed: string) => (import.meta.env.DEV && typed.trim() === 'admin' ? 'admin@dev.local' : typed)
@@ -29,7 +29,8 @@ export function LoginPage() {
     try {
       await login(account, password)
     } catch (error) {
-      setPassword('')
+      // "다시 로그인 해주세요"일 때는 비밀번호가 맞은 것이라 남겨 둔다. 버튼만 다시 누르면 된다
+      if (!(error instanceof ApiError && error.code === 'ALREADY_LOGGED_IN')) setPassword('')
       setFailure(errorMessage(error))
       setBusy(false)
     }

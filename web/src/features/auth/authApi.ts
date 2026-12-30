@@ -13,7 +13,7 @@ export type AuthApi = {
   withdraw: () => Promise<void>
 }
 
-/** 실제 인증 (ADR 0005). 로그인 상태는 서버가 준 HttpOnly 쿠키에 있어 여기서는 보관할 것이 없다. */
+/** 실제 인증 (ADR 0007). 로그인 상태는 서버가 준 HttpOnly 쿠키에 있어 여기서는 보관할 것이 없다. */
 const serverAuth: AuthApi = {
   async current() {
     try {

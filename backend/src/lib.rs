@@ -44,6 +44,7 @@ pub const ROUTES: &[&str] = &[
     "/api/v1/summaries",
     "/api/v1/auth/signup",
     "/api/v1/auth/login",
+    "/api/v1/auth/refresh",
     "/api/v1/auth/logout",
     "/api/v1/me",
 ];
@@ -59,6 +60,7 @@ pub fn app(state: AppState, cors_origins: &[String]) -> Router {
         .route("/api/v1/summaries", post(routes::summaries::create))
         .route("/api/v1/auth/signup", post(routes::auth::signup))
         .route("/api/v1/auth/login", post(routes::auth::login))
+        .route("/api/v1/auth/refresh", post(routes::auth::refresh))
         .route("/api/v1/auth/logout", post(routes::auth::logout))
         .route(
             "/api/v1/me",

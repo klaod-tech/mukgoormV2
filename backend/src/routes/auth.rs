@@ -9,7 +9,7 @@ use axum::{
 use serde::Deserialize;
 
 use crate::{
-    auth::{clear_cookie, end_session, start_session, User},
+    auth::{clear_cookies, end_session, refresh_session, start_session, User},
     error::AppError,
     routes::Body,
     AppState,
@@ -121,6 +121,16 @@ pub async fn login(
     Ok((cookie, Json(User { id, email, name })))
 }
 
+pub async fn refresh(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, AppError> {
+    Ok((
+        StatusCode::NO_CONTENT,
+        refresh_session(&state, &headers).await?,
+    ))
+}
+
 pub async fn logout(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -155,5 +165,5 @@ pub async fn withdraw(
         .bind(user.id)
         .execute(&state.db)
         .await?;
-    Ok((StatusCode::NO_CONTENT, clear_cookie()))
+    Ok((StatusCode::NO_CONTENT, clear_cookies()))
 }

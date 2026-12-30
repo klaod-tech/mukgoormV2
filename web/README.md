@@ -30,7 +30,7 @@ npm run lint && npm test && npm run build   # CI와 같은 검사
 ## 로그인
 | 상황 | 동작 |
 |---|---|
-| 로컬 개발, `VITE_API_BASE_URL`이 있는 배포본 | 실제 로그인. 서버가 준 HttpOnly 쿠키로 유지한다 (ADR 0005) |
+| 로컬 개발, `VITE_API_BASE_URL`이 있는 배포본 | 실제 로그인. 서버가 준 HttpOnly 쿠키(access 15분, refresh 14일)로 유지하고, 한 계정은 한 곳에서만 쓴다 (ADR 0007) |
 | `VITE_API_BASE_URL`이 없는 배포본 | **체험용.** 이메일과 이름만 브라우저에 저장하고 비밀번호는 확인하지 않는다. 화면에도 안내가 나온다 |
 
 - 로컬에서 로그인하려면 백엔드가 켜져 있어야 한다: 저장소 맨 위에서 `docker compose -f infra/docker-compose.yml up -d --build`

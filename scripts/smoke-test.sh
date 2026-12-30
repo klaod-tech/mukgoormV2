@@ -26,7 +26,7 @@ if [ "${SKIP_MODEL_CHECK:-}" != "1" ]; then
   done
 fi
 
-# ── 프로젝트 전용 확인: 로그인 (ADR 0005, 0006) ──────────────────────────
+# ── 프로젝트 전용 확인: 로그인 (ADR 0006, 0007) ──────────────────────────
 for path in /api/v1/me /api/v1/notes; do
   code=$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$BASE$path")
   [ "$code" = "401" ] || { echo "❌ 로그인 없이 $path 가 $code"; exit 1; }
@@ -37,7 +37,7 @@ if [ "${SMOKE_WRITE:-}" = "1" ]; then
   email="smoke-$(date +%s)-$$@example.com"
   cookie=$(curl -fsS --max-time 10 -D - -o /dev/null -H "$json" \
     -d "{\"email\":\"$email\",\"name\":\"smoke\",\"password\":\"smoke-password-1\"}" "$BASE/api/v1/auth/signup" \
-    | sed -nE 's/^set-cookie: ([^;]+).*/\1/Ip' | tr -d '\r')
+    | sed -nE 's/^set-cookie: (mukgoorm_access=[^;]+).*/\1/Ip' | tr -d '\r')
   curl -fsS --max-time 5 -H "cookie: $cookie" "$BASE/api/v1/me" | grep -q "$email" || { echo "❌ 가입 후 /api/v1/me 실패"; exit 1; }
 
   note=$(curl -fsS --max-time 5 -H "$json" -H "cookie: $cookie" -d '{"title":"smoke","body":"첫 문장. 둘째 문장. 셋째 문장."}' "$BASE/api/v1/notes")
