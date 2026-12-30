@@ -2,6 +2,13 @@
 
 > [TeamProjectBase](https://github.com/klaod-tech/TeamProjectBase) 템플릿(`c1b3289`)에서 시작했다. 아래는 템플릿 설명이고, 이 프로젝트의 결정은 `docs/00_관리자_Claude.md`에 쌓는다.
 
+| 처음 볼 것 | 위치 |
+|---|---|
+| 배포된 화면 | https://mukgoorm.posegood.site |
+| 개발 환경 한 번에 설치, 실행 방법 | [`setup/`](setup/README.md) |
+| 날짜별 작업 기록 | [`logs/`](logs/README.md) |
+| 남은 작업 | [`tasks.md`](tasks.md) |
+
 ## 템플릿 설명 (TeamProjectBase)
 
 팀 프로젝트를 **관리자 AI(Claude) 1명 + 작업자 AI(Codex) 여러 명 + 사람 팀원**이 함께 진행하기 위한 기본 틀입니다.

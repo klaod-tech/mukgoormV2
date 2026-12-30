@@ -1,0 +1,7 @@
+# 이 프로젝트에 필요한 프로그램 목록. setup.ps1이 읽어서 없는 것만 설치한다.
+# 형식: 명령어 | winget ID | 쓰는 곳
+git    | Git.Git               | 버전 관리, 스크립트 실행(Git Bash)
+node   | OpenJS.NodeJS.22      | 화면(web) 개발. npm이 함께 설치된다. CI와 같은 22 버전
+docker | Docker.DockerDesktop  | 백엔드(Rust), 모델(Python), DB 실행
+gh     | GitHub.cli            | PR 만들기, CI 결과 보기
+python | Python.Python.3.13    | ERD 생성 스크립트(scripts/schema_to_erd.py)

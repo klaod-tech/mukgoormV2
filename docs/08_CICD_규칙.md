@@ -79,7 +79,7 @@ GitHub → Settings → Secrets and variables → Actions → **Variables**
 | `LOCAL_BASE_URL` | `http://localhost:8000` | 서버 PC 안에서 스모크 테스트할 주소 |
 | `PUBLIC_BASE_URL` | `https://...` | 외부에서 스모크 테스트할 주소 |
 
-- 프론트(Vercel 등)는 **저장소 연결만** 하면 `main`은 자동 배포, PR마다 미리보기 주소가 생긴다. CD 파일에서 따로 배포하지 않는다.
+- 프론트(Vercel 등)는 **저장소 연결만** 하면 Production Branch(이 프로젝트는 **`develop`**, 2026-12-30 결정)에 병합할 때마다 자동 배포, PR마다 미리보기 주소가 생긴다. 화면이 잘못 나가면 Vercel → Deployments에서 이전 배포로 되돌린다. 백엔드 배포(`cd.yml`)는 그대로 `main` 기준이다. CD 파일에서 따로 배포하지 않는다.
 - 비밀 값은 **Secrets**에, 공개돼도 되는 설정은 **Variables**에 둔다. 비밀 값을 로그에 출력하지 않는다.
 
 ### 배포 흐름

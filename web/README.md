@@ -41,11 +41,10 @@ npm run lint && npm test && npm run build   # CI와 같은 검사
 `posegood.site`의 DNS는 Cloudflare에 있다. `app`과 `api`는 PoseGood의 이름이므로 고치지 않고, 새 이름만 더한다.
 
 ### 1. 화면: `mukgoorm.posegood.site`
-1. `develop` → `main` 병합 (Vercel은 `main`을 배포한다)
-2. Vercel → Add New Project → 이 저장소 → **Root Directory를 `web`으로** → 환경변수는 비워 두고 Deploy
-3. Settings → Domains → `mukgoorm.posegood.site` 추가 → 화면에 나온 CNAME 값을 복사
-4. Cloudflare → DNS → 추가: 종류 `CNAME`, 이름 `mukgoorm`, 대상은 복사한 값, 프록시는 **DNS only(회색 구름)**
-5. Vercel에 Valid로 표시되면 접속해서 확인
+1. Vercel → Add New Project → 이 저장소 → **Root Directory를 `web`으로** → 환경변수는 비워 두고 Deploy. Production Branch는 **`develop`** (`develop`에 병합하면 바로 실제 사이트에 반영된다)
+2. Settings → Domains → `mukgoorm.posegood.site` 추가 → 화면에 나온 CNAME 값을 복사
+3. Cloudflare → DNS → 추가: 종류 `CNAME`, 이름 `mukgoorm`, 대상은 복사한 값, 프록시는 **DNS only(회색 구름)**
+4. Vercel에 Valid로 표시되면 접속해서 확인
 
 ### 2. 봇 막기
 | 대상 | 방법 |
