@@ -29,6 +29,7 @@ const STATUS_MESSAGES: Record<number, string> = {
 /** 같은 상태라도 뜻이 다른 오류. contracts/openapi.yaml의 Error.code */
 const CODE_MESSAGES: Record<string, string | undefined> = {
   INVALID_CREDENTIALS: '이메일이나 비밀번호가 맞지 않아요.',
+  ALREADY_LOGGED_IN: '이미 로그인된 아이디입니다. 다시 로그인 해주세요',
   EMAIL_TAKEN: '이미 가입한 이메일이에요. 로그인해 주세요.',
 }
 
@@ -49,7 +50,30 @@ export function errorMessage(error: unknown) {
 
 type Options = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; timeoutMs?: number }
 
-export async function apiRequest<T>(path: string, { method = 'GET', body, timeoutMs = 10_000 }: Options = {}): Promise<T> {
+const REFRESH = '/api/v1/auth/refresh'
+let refreshing: Promise<void> | null = null
+
+/** 토큰을 다시 받는다. 여러 요청이 함께 만료돼도 한 번만, 다른 탭과도 겹치지 않게 차례로 한다. */
+function refresh() {
+  const run = () => send<void>(REFRESH, { method: 'POST' })
+  refreshing ??= (navigator.locks ? navigator.locks.request('mukgoorm.refresh', run) : run()).finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
+
+/** access 토큰이 끝났으면(UNAUTHORIZED) 다시 받아 한 번만 더 보낸다. 그래도 401이면 로그인이 끝난 것이다. */
+export async function apiRequest<T>(path: string, options?: Options): Promise<T> {
+  try {
+    return await send<T>(path, options)
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== 'UNAUTHORIZED') throw error
+    await refresh()
+    return send<T>(path, options)
+  }
+}
+
+async function send<T>(path: string, { method = 'GET', body, timeoutMs = 10_000 }: Options = {}): Promise<T> {
   let response: Response
   try {
     response = await fetch(BASE + path, {

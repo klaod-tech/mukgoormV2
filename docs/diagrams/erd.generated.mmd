@@ -14,9 +14,12 @@ erDiagram
         timestamptz created_at
     }
     sessions {
-        bytea token_hash PK
-        bigint user_id FK
-        timestamptz created_at
-        timestamptz expires_at
+        bigint user_id PK,FK
+        bytea access_hash
+        timestamptz access_expires_at
+        bytea refresh_hash
+        timestamptz refresh_expires_at
+        bytea previous_hash
+        timestamptz rotated_at
     }
     users ||--o{ sessions : "user_id"

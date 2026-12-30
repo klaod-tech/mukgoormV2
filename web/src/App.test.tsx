@@ -8,9 +8,9 @@ const healthy = () => Response.json({ status: 'ok', db: 'ok', model: 'ok' })
 const fail = (status: number, code: string) => Response.json({ error: { code, message: 'x' } }, { status })
 
 /** 계약(contracts/openapi.yaml)대로 답하는 가짜 서버 */
-let server: { accounts: { email: string; name: string; password: string }[]; session: string | null; health: () => Promise<Response> }
+let server: { accounts: { email: string; name: string; password: string }[]; session: string | null; elsewhere: boolean; health: () => Promise<Response> }
 beforeEach(() => {
-  server = { accounts: [], session: null, health: async () => healthy() }
+  server = { accounts: [], session: null, elsewhere: false, health: async () => healthy() }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     const body = init.body ? JSON.parse(init.body as string) : {}
     const mine = server.accounts.find((a) => a.email === server.session)
@@ -27,9 +27,15 @@ beforeEach(() => {
       case 'POST /api/v1/auth/login': {
         const found = server.accounts.find((a) => a.email === body.email && a.password === body.password)
         if (!found) return fail(401, 'INVALID_CREDENTIALS')
+        if (server.elsewhere) {
+          server.elsewhere = false
+          return fail(409, 'ALREADY_LOGGED_IN')
+        }
         server.session = found.email
         return reply(found)
       }
+      case 'POST /api/v1/auth/refresh':
+        return fail(401, 'UNAUTHORIZED')
       case 'POST /api/v1/auth/logout':
         server.session = null
         return new Response(null, { status: 204 })
@@ -99,6 +105,36 @@ test('로그인 없이 연 화면은 로그인한 뒤 그 화면으로 돌아간
   await user.type(screen.getByLabelText('비밀번호'), 'right-password')
   await user.click(screen.getByRole('button', { name: '로그인' }))
   await screen.findByRole('heading', { name: '기능 2' })
+})
+
+test('이미 로그인된 아이디면 안내하고, 다시 누르면 들어간다', async () => {
+  seed(false)
+  server.elsewhere = true
+  const user = userEvent.setup()
+  open('/login')
+  await user.type(await screen.findByLabelText('이메일'), 'a@b.kr')
+  await user.type(screen.getByLabelText('비밀번호'), 'right-password')
+  await user.click(screen.getByRole('button', { name: '로그인' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('이미 로그인된 아이디입니다. 다시 로그인 해주세요')
+  await user.click(screen.getByRole('button', { name: '로그인' }))
+  await screen.findByRole('heading', { name: '구름님, 안녕하세요' })
+})
+
+test('다른 곳에서 로그인하면 이쪽은 로그아웃되고 이유를 알린다', async () => {
+  seed()
+  open()
+  await screen.findByRole('heading', { name: '구름님, 안녕하세요' })
+  server.session = null
+  document.dispatchEvent(new Event('visibilitychange'))
+  await screen.findByRole('heading', { name: '로그인' })
+  expect(screen.getByText(/다른 곳에서 로그인했거나/)).toBeTruthy()
+  // 다시 로그인하다 실패하면 그 이유만 보인다
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('이메일'), 'a@b.kr')
+  await user.type(screen.getByLabelText('비밀번호'), 'wrong')
+  await user.click(screen.getByRole('button', { name: '로그인' }))
+  await screen.findByRole('alert')
+  expect(screen.queryByText(/다른 곳에서 로그인했거나/)).toBeNull()
 })
 
 test('로컬 개발에서는 admin으로 개발용 계정에 로그인한다', async () => {

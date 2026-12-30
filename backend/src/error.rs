@@ -20,6 +20,9 @@ pub enum AppError {
     InvalidCredentials,
     #[error("이미 가입한 이메일입니다")]
     EmailTaken,
+    /// 한 계정은 한 곳에서만. 기존 로그인을 끊었고, 한 번 더 로그인하면 들어간다 (ADR 0007)
+    #[error("이미 로그인된 아이디입니다. 다시 로그인 해주세요")]
+    AlreadyLoggedIn,
     /// 남은 초. 응답의 Retry-After 헤더로도 나간다
     #[error("요청이 너무 잦습니다. {0}초 뒤에 다시 시도하세요")]
     RateLimited(u64),
@@ -81,6 +84,7 @@ impl IntoResponse for AppError {
             AppError::Unauthorized => (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"),
             AppError::InvalidCredentials => (StatusCode::UNAUTHORIZED, "INVALID_CREDENTIALS"),
             AppError::EmailTaken => (StatusCode::CONFLICT, "EMAIL_TAKEN"),
+            AppError::AlreadyLoggedIn => (StatusCode::CONFLICT, "ALREADY_LOGGED_IN"),
             AppError::RateLimited(_) => (StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED"),
             AppError::Internal(what) => {
                 tracing::error!(what, "서버 내부 오류");

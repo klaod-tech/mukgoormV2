@@ -32,6 +32,7 @@ paths:
     get:
       summary: 메모 목록 (최근 50개)
       operationId: listNotes
+      security: [{ session: [] }]
       responses:
         "200":
           description: 목록
@@ -40,9 +41,11 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Note" }
+        "401": { $ref: "#/components/responses/Error" }
     post:
       summary: 메모 만들기
       operationId: createNote
+      security: [{ session: [] }]
       requestBody:
         required: true
         content:
@@ -54,11 +57,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Note" }
+        "401": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
   /api/v1/notes/{id}:
     get:
       summary: 메모 한 건
       operationId: getNote
+      security: [{ session: [] }]
       parameters:
         - name: id
           in: path
@@ -70,11 +75,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Note" }
+        "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/summaries:
     post:
       summary: 메모 요약 (모델 서비스 호출)
       operationId: createSummary
+      security: [{ session: [] }]
       requestBody:
         required: true
         content:
@@ -86,6 +93,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Summary" }
+        "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -105,7 +113,10 @@ paths:
   /api/v1/auth/login:
     post:
       summary: 로그인
-      description: 이메일이 없을 때와 비밀번호가 틀릴 때의 응답은 같다. 같은 이메일로 5번 틀리면 1분 동안 429.
+      description: |
+        이메일이 없을 때와 비밀번호가 틀릴 때의 응답은 같다. 같은 이메일로 5번 틀리면 1분 동안 429.
+        한 계정은 한 곳에서만 로그인한다. 이미 로그인된 계정이면 기존 로그인을 끊고 409(ALREADY_LOGGED_IN)를 준다.
+        이때는 로그인되지 않으며, 한 번 더 로그인하면 들어간다.
       operationId: login
       requestBody:
         required: true
@@ -115,8 +126,22 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/SignedIn" }
         "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/auth/refresh:
+    post:
+      summary: 토큰 다시 발급 (refresh 토큰도 새것으로 바뀐다)
+      description: access 토큰이 끝나 401(UNAUTHORIZED)을 받으면 부른다. 여기서도 401이면 로그인이 끝난 것이다.
+      operationId: refresh
+      security: [{ refresh: [] }]
+      responses:
+        "204":
+          description: 새 토큰 쿠키 2개를 준다
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
   /api/v1/auth/logout:
     post:
       summary: 로그아웃 (로그인하지 않았어도 204)
@@ -167,11 +192,16 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: mukgoorm_session
-      description: 로그인하면 서버가 주는 쿠키 (HttpOnly, Secure, SameSite=Lax, 30일). 화면 코드는 읽을 수 없다.
+      name: mukgoorm_access
+      description: access 토큰 쿠키 (HttpOnly, Secure, SameSite=Lax, 15분). 화면 코드는 읽을 수 없다.
+    refresh:
+      type: apiKey
+      in: cookie
+      name: mukgoorm_refresh
+      description: refresh 토큰 쿠키 (HttpOnly, Secure, SameSite=Lax, 14일). /api/v1/auth 아래로만 보낸다.
   responses:
     SignedIn:
-      description: 로그인됨. 세션 쿠키를 함께 준다
+      description: 로그인됨. access·refresh 토큰 쿠키를 함께 준다
       headers:
         Set-Cookie:
           schema: { type: string }
@@ -266,6 +296,7 @@ components:
                 - UNAUTHORIZED
                 - INVALID_CREDENTIALS
                 - EMAIL_TAKEN
+                - ALREADY_LOGGED_IN
                 - RATE_LIMITED
                 - NOT_FOUND
                 - MODEL_UNAVAILABLE

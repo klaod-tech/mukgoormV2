@@ -5,10 +5,15 @@ import { usePageTitle } from '../../lib/usePageTitle'
 import { IS_TRIAL } from './authApi'
 import { useAuth } from './authContext'
 
+const REASONS = {
+  unreachable: '서버에 연결하지 못해 로그인 상태를 확인하지 못했어요. 잠시 뒤 새로 고쳐 주세요.',
+  ended: '다른 곳에서 로그인했거나 로그인 시간이 지나 로그아웃됐어요.',
+}
+
 /** 로그인·회원가입·비밀번호 찾기의 공통 틀: 왼쪽 소개, 오른쪽 입력. */
-export function AuthLayout({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
+export function AuthLayout({ title, lead, failure, children }: { title: string; lead: string; failure?: string; children: ReactNode }) {
   usePageTitle(title)
-  const { unreachable } = useAuth()
+  const { reason } = useAuth()
   return (
     <div className="cover">
       <section className="cover-hero" aria-label={`${BRAND.name} 소개`}>
@@ -23,7 +28,8 @@ export function AuthLayout({ title, lead, children }: { title: string; lead: str
         <div className="cover-form">
           <h1>{title}</h1>
           <p className="lead">{lead}</p>
-          {unreachable && <p role="status" className="form-error">서버에 연결하지 못해 로그인 상태를 확인하지 못했어요. 잠시 뒤 새로 고쳐 주세요.</p>}
+          {/* 방금 시도한 결과가 있으면 그 문구만 보인다 */}
+          {reason && !failure && <p role="status" className="form-error cover-reason">{REASONS[reason]}</p>}
           {children}
         </div>
       </main>

@@ -2,6 +2,9 @@ import { ApiError } from '../../lib/api'
 import { readStored, writeStored } from '../../lib/storage'
 import type { AuthApi, User } from './authApi'
 
+/** 개발용 계정 (아이디 admin). 체험용에서는 가입하지 않아도 들어간다 */
+export const DEV_EMAIL = 'admin@dev.local'
+
 const ACCOUNTS = 'trial.accounts'
 const SESSION = 'trial.session'
 
@@ -33,6 +36,7 @@ export const trialAuth: AuthApi = {
     return accounts().find((a) => a.email === email) ?? null
   },
   async login(email) {
+    if (email === DEV_EMAIL && !accounts().some((a) => a.email === email)) save(ACCOUNTS, [...accounts(), { email, name: '개발자' }])
     const user = accounts().find((a) => a.email === normalize(email))
     if (!user) throw new ApiError('이 브라우저에 가입한 계정이 없어요. 회원가입을 먼저 해 주세요.', 401)
     save(SESSION, user.email)

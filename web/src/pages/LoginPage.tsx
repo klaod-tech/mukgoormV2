@@ -2,12 +2,17 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { focusFirstError, Field } from '../components/Field'
 import { AuthLayout, TrialNote } from '../features/auth/AuthLayout'
+import { IS_TRIAL } from '../features/auth/authApi'
 import { useAuth } from '../features/auth/authContext'
+import { DEV_EMAIL } from '../features/auth/trialAuth'
 import { emailError } from '../features/auth/validation'
-import { errorMessage } from '../lib/api'
+import { ApiError, errorMessage } from '../lib/api'
 
-/** 로컬 개발(npm run dev)에서만 admin을 개발용 계정(infra/dev-account.sql)으로 바꾼다. 배포본에는 들어가지 않는다. */
-const accountEmail = (typed: string) => (import.meta.env.DEV && typed.trim() === 'admin' ? 'admin@dev.local' : typed)
+/**
+ * 짧은 아이디 admin을 개발용 계정으로 바꾼다. 로컬 개발(infra/dev-account.sql)과 체험용 배포본에서만 된다.
+ * API 주소가 있는 배포본(실제 로그인)에서는 동작하지 않는다.
+ */
+const accountEmail = (typed: string) => ((import.meta.env.DEV || IS_TRIAL) && typed.trim() === 'admin' ? DEV_EMAIL : typed)
 
 /** 로그인에 성공하면 App의 GuestOnly가 원래 가려던 화면으로 보낸다. */
 export function LoginPage() {
@@ -29,14 +34,15 @@ export function LoginPage() {
     try {
       await login(account, password)
     } catch (error) {
-      setPassword('')
+      // "다시 로그인 해주세요"일 때는 비밀번호가 맞은 것이라 남겨 둔다. 버튼만 다시 누르면 된다
+      if (!(error instanceof ApiError && error.code === 'ALREADY_LOGGED_IN')) setPassword('')
       setFailure(errorMessage(error))
       setBusy(false)
     }
   }
 
   return (
-    <AuthLayout title="로그인" lead="가입한 이메일과 비밀번호로 로그인해요.">
+    <AuthLayout title="로그인" lead="가입한 이메일과 비밀번호로 로그인해요." failure={failure}>
       <form noValidate onSubmit={(event) => void submit(event)}>
         <Field label="이메일" name="email" type="email" autoComplete="username" maxLength={254} value={email} error={errors.email} onValue={setEmail} />
         <Field label="비밀번호" name="password" type="password" autoComplete="current-password" maxLength={72} value={password} error={errors.password} onValue={setPassword} />

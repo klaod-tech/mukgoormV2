@@ -181,3 +181,7 @@ button:disabled { cursor: not-allowed; }
   .empty.is-tall { min-height: 220px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.cover-reason { margin-bottom: 18px; }
+/* Edge가 비밀번호 칸에 스스로 붙이는 눈 아이콘. 우리 버튼과 겹쳐서 숨긴다 */
+input::-ms-reveal { display: none; }

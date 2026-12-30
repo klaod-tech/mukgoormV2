@@ -24,3 +24,25 @@ test('로그인 실패와 요청 제한은 뜻에 맞는 문장을 준다', asyn
   reply(429, 'RATE_LIMITED', { 'Retry-After': '42' })
   expect(await message()).toContain('42초 뒤')
 })
+
+test('토큰이 끝나면 한 번만 다시 받아 이어서 보낸다', async () => {
+  let valid = false
+  const calls: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    calls.push(url)
+    if (url === '/api/v1/auth/refresh') {
+      valid = true
+      return new Response(null, { status: 204 })
+    }
+    return valid ? Response.json({ ok: url }) : Response.json({ error: { code: 'UNAUTHORIZED', message: 'x' } }, { status: 401 })
+  }))
+  await expect(Promise.all([apiRequest('/a'), apiRequest('/b')])).resolves.toEqual([{ ok: '/a' }, { ok: '/b' }])
+  expect(calls.filter((url) => url === '/api/v1/auth/refresh')).toHaveLength(1)
+})
+
+test('다시 받지 못하면 401로 끝나고 되풀이하지 않는다', async () => {
+  const fetch = vi.fn(async () => Response.json({ error: { code: 'UNAUTHORIZED', message: 'x' } }, { status: 401 }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(apiRequest('/a')).rejects.toMatchObject({ status: 401 })
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
