@@ -170,8 +170,12 @@ test('이미 로그인된 아이디면 안내하고, 다시 누르면 들어간�
 
 test('다른 곳에서 로그인하면 이쪽은 로그아웃되고 이유를 알린다', async () => {
   seed()
+  const listen = vi.spyOn(document, 'addEventListener')
   open()
   await screen.findByRole('heading', { name: '구름님, 안녕하세요' })
+  // 화면이 뜬 직후에는 아직 신호를 듣지 않을 수 있다. 듣기 시작한 뒤에 보낸다
+  await waitFor(() => expect(listen).toHaveBeenCalledWith('visibilitychange', expect.any(Function)))
+  listen.mockRestore()
   server.session = null
   document.dispatchEvent(new Event('visibilitychange'))
   await screen.findByRole('heading', { name: '로그인' })
