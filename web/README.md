@@ -38,14 +38,38 @@ npm run lint && npm test && npm run build   # CI와 같은 검사
 - 비밀번호 찾기는 아직 없다 (메일 발송 수단을 정한 뒤).
 
 ## 도메인 연결 (Vercel + Cloudflare)
-`posegood.site`의 DNS는 Cloudflare에 있고, **`app`과 `api`는 PoseGood이 쓰고 있으므로 고치지 않는다.** 새 주소 `mukgoorm.posegood.site`를 더한다.
+`posegood.site`의 DNS는 Cloudflare에 있다. `app`과 `api`는 PoseGood의 이름이므로 고치지 않고, 새 이름만 더한다.
 
-1. Vercel → Add New Project → 이 저장소 선택 → **Root Directory를 `web`으로** 지정 → Deploy
-2. Settings → Git → Production Branch 확인 (규칙상 `main`)
+### 1. 화면: `mukgoorm.posegood.site`
+1. `develop` → `main` 병합 (Vercel은 `main`을 배포한다)
+2. Vercel → Add New Project → 이 저장소 → **Root Directory를 `web`으로** → 환경변수는 비워 두고 Deploy
 3. Settings → Domains → `mukgoorm.posegood.site` 추가 → 화면에 나온 CNAME 값을 복사
-4. Cloudflare → `posegood.site` → DNS → 레코드 추가: 종류 `CNAME`, 이름 `mukgoorm`, 대상은 복사한 값, 프록시는 **DNS only(회색 구름)**
+4. Cloudflare → DNS → 추가: 종류 `CNAME`, 이름 `mukgoorm`, 대상은 복사한 값, 프록시는 **DNS only(회색 구름)**
 5. Vercel에 Valid로 표시되면 접속해서 확인
 
-백엔드 주소도 **`posegood.site` 아래**(예: `mukgoorm-api.posegood.site`)여야 한다. 다른 도메인이면 브라우저가 로그인 쿠키를 보내지 않는다. 같은 이유로 Vercel 미리보기 주소(`*.vercel.app`)에서는 실제 로그인이 되지 않는다.
+### 2. 봇 막기
+| 대상 | 방법 |
+|---|---|
+| 화면 (Vercel) | Vercel → Firewall → **Bot Protection**. 무료 요금제에서도 된다. 먼저 Log로 켜서 확인하고 Challenge로 바꾼다 |
+| API (백엔드 서버) | **Cloudflare Tunnel**로 연다. 모든 요청이 Cloudflare를 거치므로 Cloudflare의 WAF와 요청 제한을 쓸 수 있다 |
+| 회원가입·로그인 | Cloudflare **Turnstile**(무료). 백엔드의 확인 코드가 필요하고 **아직 만들지 않았다** |
 
-백엔드를 외부에 열면 Vercel 환경변수 `VITE_API_BASE_URL`에 그 주소를 넣고 다시 배포하고, 백엔드 `CORS_ORIGINS`에 `https://mukgoorm.posegood.site`를 넣는다. 주소가 없는 동안은 서버를 부르지 않고 "서버 연결 전"으로 표시한다.
+화면 앞에 Cloudflare 프록시(주황 구름)를 두는 것은 [Vercel이 권장하지 않는다](https://vercel.com/docs/security/reverse-proxy). 방문자 주소가 가려지고 Vercel의 Bot Protection이 동작하지 않는다. 그래도 켜야 한다면:
+- 인증서가 나온 뒤(Valid)에 켠다. SSL/TLS는 **Full (strict)**. Flexible이면 주소가 끝없이 되돌아가 열리지 않는다.
+- SSL/TLS 설정은 도메인 전체에 걸리므로 PoseGood에 영향이 없는지 먼저 본다.
+- 캐시를 끄고, `/.well-known/acme-challenge/*`와 `/.well-known/vercel/*`은 막거나 돌려보내지 않는다.
+
+Cloudflare **Bot Fight Mode**는 켜지 않는다. 도메인 단위로 켜지고 [WAF 규칙으로 예외를 둘 수 없어](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/) API 요청과 `uptime.yml` 감시까지 막을 수 있다.
+
+### 3. 백엔드를 열 때
+| 어디에 | 이름 | 값 |
+|---|---|---|
+| Cloudflare Tunnel | `mukgoorm-api.posegood.site` | `http://localhost:8000` |
+| 서버 `infra/.env` | `CORS_ORIGINS` | `https://mukgoorm.posegood.site` |
+| 서버 `infra/.env` | `POSTGRES_PASSWORD` | 새로 만든 긴 값. **DB를 처음 켜기 전에** 정한다 |
+| Vercel 환경변수 (Production만) | `VITE_API_BASE_URL` | `https://mukgoorm-api.posegood.site`. 넣은 뒤 다시 배포해야 적용된다 |
+| GitHub (`docs/08_CICD_규칙.md` 7절) | `UPTIME_URL`, `UPTIME_ENABLED` | API 주소, `true` |
+
+- API 주소는 **`posegood.site` 아래**여야 한다. 다른 도메인이면 브라우저가 로그인 쿠키를 보내지 않는다. 그래서 Vercel 미리보기(`*.vercel.app`)는 주소를 비워 두고 체험용 로그인으로 쓴다.
+- 열기 전에 메모·요약 예제 API에 로그인을 요구하거나 지운다. 지금은 누구나 쓸 수 있다.
+- `infra/dev-account.sql`은 서버에서 실행하지 않는다.
