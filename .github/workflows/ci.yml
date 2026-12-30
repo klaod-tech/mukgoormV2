@@ -1,0 +1,251 @@
+# CI: PR과 작업 브랜치 push마다 규칙과 테스트를 자동 검사한다.
+# 폴더(backend, model, web, pipeline, infra)가 아직 없거나 설정 파일이 없으면 해당 검사는 자동으로 건너뛴다.
+# backend는 Cargo.toml이 있으면 Rust, requirements.txt/pyproject.toml이 있으면 Python으로 검사한다.
+name: ci
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, "work/**", "manager/**"]
+
+# 검사·배포 작업은 저장소를 읽기만 한다. GITHUB_TOKEN 권한을 읽기로 좁힌다 (공개 저장소 대비)
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      backend_py: ${{ steps.d.outputs.backend_py }}
+      backend_rs: ${{ steps.d.outputs.backend_rs }}
+      model_py: ${{ steps.d.outputs.model_py }}
+      model_openapi: ${{ steps.d.outputs.model_openapi }}
+      pipeline_py: ${{ steps.d.outputs.pipeline_py }}
+      web_node: ${{ steps.d.outputs.web_node }}
+      openapi: ${{ steps.d.outputs.openapi }}
+      compose: ${{ steps.d.outputs.compose }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: d
+        run: |
+          has(){ for f in "$@"; do [ -f "$f" ] && { echo true; return; }; done; echo false; }
+          echo "backend_py=$(has backend/requirements.txt backend/pyproject.toml)" >> "$GITHUB_OUTPUT"
+          echo "backend_rs=$(has backend/Cargo.toml)" >> "$GITHUB_OUTPUT"
+          echo "model_py=$(has model/requirements.txt model/pyproject.toml)" >> "$GITHUB_OUTPUT"
+          echo "model_openapi=$(has contracts/model.openapi.yaml)" >> "$GITHUB_OUTPUT"
+          echo "pipeline_py=$(has pipeline/requirements.txt pipeline/pyproject.toml)" >> "$GITHUB_OUTPUT"
+          echo "web_node=$(has web/package.json)" >> "$GITHUB_OUTPUT"
+          echo "openapi=$(has contracts/openapi.yaml)" >> "$GITHUB_OUTPUT"
+          echo "compose=$(has infra/docker-compose.yml infra/compose.yml)" >> "$GITHUB_OUTPUT"
+
+  rules:
+    name: 팀 규칙 (담당 폴더, ADR, 비밀 키)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: 비교 기준 정하기
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            echo "ref=origin/$BASE_REF" >> "$GITHUB_OUTPUT"
+            echo "branch=$HEAD_REF" >> "$GITHUB_OUTPUT"
+          else
+            git rev-parse --verify -q origin/develop >/dev/null && b=origin/develop || b=origin/main
+            echo "ref=$b" >> "$GITHUB_OUTPUT"
+            echo "branch=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 작업자는 자기 담당 폴더만 수정
+        env: { BRANCH: "${{ steps.base.outputs.branch }}", BASE: "${{ steps.base.outputs.ref }}" }
+        run: bash scripts/check-ownership.sh "$BRANCH" "$BASE"
+      - name: 계약 변경 시 ADR 필수
+        env: { BASE: "${{ steps.base.outputs.ref }}" }
+        run: bash scripts/check-adr.sh "$BASE"
+      - name: 비밀 키 검사 (gitleaks)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --no-banner --redact
+      - name: .env 파일이 커밋되지 않았는지
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$' || true)
+          [ -z "$bad" ] || { echo "❌ 커밋된 .env: $bad"; exit 1; }
+
+  diagrams:
+    name: 다이어그램 (문법, ERD 일치)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i -g @mermaid-js/mermaid-cli
+      - name: 검사
+        env: { MMDC: mmdc }
+        run: bash scripts/render-diagrams.sh --check
+      - name: develop에 들어가면 SVG를 만들어 내려받을 수 있게 올림
+        if: github.ref == 'refs/heads/develop'
+        env: { MMDC: mmdc }
+        run: bash scripts/render-diagrams.sh
+      - if: github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagrams-svg
+          path: docs/diagrams/export/
+
+  contracts:
+    needs: detect
+    if: needs.detect.outputs.openapi == 'true'
+    name: API 명세 검사
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 공개 API (openapi.yaml)
+        run: npx -y @redocly/cli lint contracts/openapi.yaml
+      - name: 내부 모델 API (model.openapi.yaml)
+        if: needs.detect.outputs.model_openapi == 'true'
+        run: npx -y @redocly/cli lint contracts/model.openapi.yaml
+
+  backend:
+    needs: detect
+    if: needs.detect.outputs.backend_py == 'true'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    # DB가 필요한 시험이면 아래 주석을 풀고, 시험이 읽는 환경변수(예: TEST_DATABASE_URL)를 env에 맞춘다
+    # services:
+    #   postgres:
+    #     image: postgres:16
+    #     env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: app_test }
+    #     ports: ["5432:5432"]
+    #     options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    # env:
+    #   TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -U pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; else pip install -e ".[dev]" || pip install -e .; fi
+          pip install pytest ruff
+      - name: ruff (프로젝트에 ruff 설정이 있을 때만)
+        run: |
+          if grep -qs '\[tool.ruff' pyproject.toml || [ -f ruff.toml ] || [ -f .ruff.toml ]; then ruff check .; else echo "ruff 설정 없음, 건너뜀"; fi
+      - run: pytest -q
+
+  backend-rust:
+    needs: detect
+    if: needs.detect.outputs.backend_rs == 'true'
+    name: backend (Rust)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    env:
+      # sqlx::test가 시험마다 이 서버에 임시 DB를 만들고 지운다
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: backend }
+      - name: 형식 (cargo fmt)
+        run: cargo fmt --check
+      - name: 정적 검사 (clippy, 경고도 실패)
+        run: cargo clippy --all-targets -- -D warnings
+      - name: 시험 (API + 계약)
+        run: cargo test
+
+  model:
+    needs: detect
+    if: needs.detect.outputs.model_py == 'true'
+    name: model (Python)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: model } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -U pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; else pip install -e ".[dev]" || pip install -e .; fi
+          pip install pytest ruff
+      - name: ruff (프로젝트에 ruff 설정이 있을 때만)
+        run: |
+          if grep -qs '\[tool.ruff' pyproject.toml || [ -f ruff.toml ] || [ -f .ruff.toml ]; then ruff check .; else echo "ruff 설정 없음, 건너뜀"; fi
+      - run: pytest -q
+
+  pipeline:
+    needs: detect
+    if: needs.detect.outputs.pipeline_py == 'true'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: pipeline } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -U pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; else pip install -e ".[dev]" || pip install -e .; fi
+          pip install pytest ruff
+      - name: ruff (프로젝트에 ruff 설정이 있을 때만)
+        run: |
+          if grep -qs '\[tool.ruff' pyproject.toml || [ -f ruff.toml ] || [ -f .ruff.toml ]; then ruff check .; else echo "ruff 설정 없음, 건너뜀"; fi
+      - run: pytest -q
+
+  web:
+    needs: detect
+    if: needs.detect.outputs.web_node == 'true'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm run lint --if-present
+      - run: npm test --if-present
+      - run: npm run build --if-present
+
+  integration:
+    needs: [detect, backend, backend-rust, model]
+    if: >-
+      always() && needs.detect.outputs.compose == 'true'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    name: 통합 검사 (docker compose + 스모크)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 테스트용 .env 만들기 (.env.example의 이름만, 값은 CI 전용)
+        run: |
+          f=infra/.env.example; [ -f "$f" ] && cp "$f" infra/.env || touch infra/.env
+      - name: 띄우기
+        run: |
+          file=infra/docker-compose.yml; [ -f "$file" ] || file=infra/compose.yml
+          docker compose -f "$file" --env-file infra/.env up -d --build
+      - name: 스모크 테스트 (CI는 쓰기 흐름까지)
+        env: { SMOKE_WRITE: "1" }
+        run: bash scripts/smoke-test.sh "${{ vars.CI_BASE_URL || 'http://localhost:8000' }}"
+      - name: 실패하면 로그 출력
+        if: failure()
+        run: |
+          file=infra/docker-compose.yml; [ -f "$file" ] || file=infra/compose.yml
+          docker compose -f "$file" logs --tail=200
+      - name: 정리
+        if: always()
+        run: |
+          file=infra/docker-compose.yml; [ -f "$file" ] || file=infra/compose.yml
+          docker compose -f "$file" down -v

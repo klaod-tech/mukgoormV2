@@ -1,0 +1,6 @@
+# 이 경로가 바뀌면 지정한 사람이 리뷰어로 자동 지정된다. 지금은 저장소 주인(klaod-tech). 리더가 정해지면 그 사람의 GitHub 아이디로 바꾼다.
+# (Branch protection에서 "Require review from Code Owners"를 켜면 승인 없이는 병합 불가)
+/contracts/    @klaod-tech
+/docs/adr/     @klaod-tech
+/.github/      @klaod-tech
+/team.conf     @klaod-tech
