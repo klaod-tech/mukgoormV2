@@ -5,6 +5,7 @@ import { AuthContext, type AuthState } from './authContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined)
+  const [unreachable, setUnreachable] = useState(false)
 
   useEffect(() => {
     let stopped = false
@@ -12,6 +13,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .current()
       .catch((error: unknown) => {
         console.error('[auth] 로그인 상태 확인 실패', error)
+        if (!stopped) setUnreachable(true)
         return null
       })
       .then((found) => {
@@ -25,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(() => {
     const keep = (next: User) => {
       setUser(next)
+      setUnreachable(false)
       return next
     }
     // 쓰는 도중에 로그인이 끝났으면(만료, 다른 곳에서 탈퇴) 로그인 화면으로 보낸다
@@ -38,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     return {
       user,
+      unreachable,
       login: async (email, password) => keep(await authApi.login(email, password)),
       signup: async (input) => keep(await authApi.signup(input)),
       rename: async (name) => keep(await signedIn(authApi.rename(name))),
@@ -50,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null)
       },
     }
-  }, [user])
+  }, [user, unreachable])
 
   return <AuthContext value={value}>{children}</AuthContext>
 }

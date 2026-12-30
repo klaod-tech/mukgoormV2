@@ -203,4 +203,5 @@ test('서버에 연결하지 못해도 로그인 화면이 뜬다', async () => 
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('failed') }))
   open()
   await screen.findByRole('heading', { name: '로그인' })
+  expect(screen.getByText(/서버에 연결하지 못해 로그인 상태를/)).toBeTruthy()
 })

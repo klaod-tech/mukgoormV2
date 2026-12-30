@@ -3,10 +3,12 @@ import { BRAND } from '../../brand'
 import { BrandMark } from '../../components/BrandMark'
 import { usePageTitle } from '../../lib/usePageTitle'
 import { IS_TRIAL } from './authApi'
+import { useAuth } from './authContext'
 
 /** 로그인·회원가입·비밀번호 찾기의 공통 틀: 왼쪽 소개, 오른쪽 입력. */
 export function AuthLayout({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
   usePageTitle(title)
+  const { unreachable } = useAuth()
   return (
     <div className="cover">
       <section className="cover-hero" aria-label={`${BRAND.name} 소개`}>
@@ -21,6 +23,7 @@ export function AuthLayout({ title, lead, children }: { title: string; lead: str
         <div className="cover-form">
           <h1>{title}</h1>
           <p className="lead">{lead}</p>
+          {unreachable && <p role="status" className="form-error">서버에 연결하지 못해 로그인 상태를 확인하지 못했어요. 잠시 뒤 새로 고쳐 주세요.</p>}
           {children}
         </div>
       </main>
