@@ -6,9 +6,10 @@ import { ERROR_PAGES, type ErrorKind } from './components/errorPages'
 import { NoticeProvider } from './components/NoticeProvider'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { useAuth } from './features/auth/authContext'
+import { ChatPage } from './pages/ChatPage'
 import { FeaturePage } from './pages/FeaturePage'
+import { FeaturesPage } from './pages/FeaturesPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
-import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SignupPage } from './pages/SignupPage'
@@ -26,7 +27,8 @@ export function App() {
             </Route>
             <Route element={<MembersOnly />}>
               <Route element={<Shell />}>
-                <Route path="/" element={<HomePage />} />
+                <Route path="/" element={<ChatPage />} />
+                <Route path="/features" element={<FeaturesPage />} />
                 <Route path="/features/:id" element={<FeaturePage />} />
                 <Route path="/settings" element={<Navigate to="/settings/appearance" replace />} />
                 <Route path="/settings/:section" element={<SettingsPage />} />

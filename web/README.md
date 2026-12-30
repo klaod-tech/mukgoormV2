@@ -13,7 +13,8 @@ npm run lint && npm test && npm run build   # CI와 같은 검사
 | 주소 | 화면 |
 |---|---|
 | `/login`, `/signup`, `/forgot-password` | 로그인, 회원가입(약관 → 계정 정보), 비밀번호 찾기(준비 중 안내) |
-| `/` | 홈: 기능 카드 |
+| `/` | 대화창 (로그인 뒤 첫 화면). 지금은 예시 답변만 나온다 |
+| `/features` | 기능 카드 |
 | `/features/feature-1` ~ `3` | 기능 칸 (빈 배치) |
 | `/settings/appearance`, `alerts`, `account` | 환경설정: 색상·화면 모드, 알림, 계정 |
 | `/error/request`, `server`, `offline`, `app` | 오류 화면 미리보기 |
@@ -23,7 +24,8 @@ npm run lint && npm test && npm run build   # CI와 같은 검사
 |---|---|
 | 앱 이름, 소개 문구 | `src/brand.ts` (+ `index.html`의 title) |
 | 로그인 화면 대표 이미지 | `public/images/`에 파일을 넣고 `src/brand.ts`의 `heroImage` (지금은 `null`이라 빈칸. 사용이 허락된 그림만) |
-| 기능 칸 이름·개수·아이콘 | `src/app/navigation.ts` (메뉴와 홈 카드가 함께 바뀜) |
+| 기능 칸 이름·개수·아이콘 | `src/app/navigation.ts` (기능 화면과 대화창에 함께 반영) |
+| 대화창의 예시 답변 | `src/features/chat/exampleReply.ts` (실제 AI를 연결할 때 API 호출로 바꿀 곳) |
 | 색 | `src/styles/tokens.css`, `src/features/appearance/theme.ts` |
 | 오류 문장 | `src/lib/api.ts`(요청 실패), `src/components/errorPages.ts`(오류 화면) |
 

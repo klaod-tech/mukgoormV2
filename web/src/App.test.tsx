@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -105,6 +105,54 @@ test('로그인 없이 연 화면은 로그인한 뒤 그 화면으로 돌아간
   await user.type(screen.getByLabelText('비밀번호'), 'right-password')
   await user.click(screen.getByRole('button', { name: '로그인' }))
   await screen.findByRole('heading', { name: '기능 2' })
+})
+
+test('대화로 기능을 찾아 열고, 돌아와도 대화가 남아 있다', async () => {
+  seed()
+  const user = userEvent.setup()
+  open()
+  const input = await screen.findByLabelText('메시지')
+  await user.type(input, '   {Enter}')
+  expect(screen.getByRole('log').textContent).toBe('')
+  await user.type(input, '기능2 열어줘{Enter}')
+  expect(screen.getByRole('button', { name: '보내기' })).toHaveProperty('disabled', true)
+  await user.click(await screen.findByRole('link', { name: '기능 2' }))
+  await screen.findByRole('heading', { name: '기능 2' })
+  await user.click(screen.getByRole('link', { name: '대화' }))
+  expect((await screen.findByRole('log')).textContent).toContain('기능2 열어줘')
+  await user.click(screen.getByRole('button', { name: '새 대화' }))
+  expect(screen.getByRole('log').textContent).toBe('')
+})
+
+test('답변을 기다리다 새 대화를 시작하면 늦은 답변은 버린다', async () => {
+  seed()
+  const user = userEvent.setup()
+  open()
+  await user.click(await screen.findByRole('button', { name: '어떤 기능이 있어?' }))
+  await user.click(screen.getByRole('button', { name: '새 대화' }))
+  await new Promise((done) => setTimeout(done, 600))
+  expect(screen.getByRole('log').textContent).toBe('')
+})
+
+test('한글을 조합하는 중의 Enter와 Shift+Enter로는 보내지 않는다', async () => {
+  seed()
+  const user = userEvent.setup()
+  open()
+  const input = await screen.findByLabelText('메시지')
+  await user.type(input, '안녕')
+  fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+  await user.type(input, '{Shift>}{Enter}{/Shift}')
+  expect(screen.getByRole('log').textContent).toBe('')
+  expect(input).toHaveProperty('value', '안녕\n')
+})
+
+test('메뉴의 기능 화면에서도 기능을 연다', async () => {
+  seed()
+  const user = userEvent.setup()
+  open()
+  await user.click(await screen.findByRole('link', { name: '기능' }))
+  await user.click(await screen.findByRole('link', { name: /기능 3/ }))
+  await screen.findByRole('heading', { name: '기능 3' })
 })
 
 test('이미 로그인된 아이디면 안내하고, 다시 누르면 들어간다', async () => {

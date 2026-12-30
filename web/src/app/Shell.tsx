@@ -5,6 +5,7 @@ import { BrandMark } from '../components/BrandMark'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { useNotice } from '../components/noticeContext'
 import { useAuth } from '../features/auth/authContext'
+import { useChat } from '../features/chat/useChat'
 import { useOnline } from '../features/connection/useOnline'
 import { STATUS_LABEL, useServerStatus } from '../features/connection/useServerStatus'
 import { errorMessage } from '../lib/api'
@@ -16,15 +17,16 @@ export function Shell() {
   const notice = useNotice()
   const online = useOnline()
   const status = useServerStatus()
+  const chat = useChat()
   const { pathname } = useLocation()
   const main = useRef<HTMLElement>(null)
 
-  // 화면을 옮기면 맨 위부터 보이고, 키보드·화면 낭독기도 새 본문에서 시작한다
+  // 화면을 옮기면 맨 위부터 보이고(대화창은 스스로 마지막 말로 간다), 키보드·화면 낭독기도 새 본문에서 시작한다
   const previous = useRef(pathname)
   useEffect(() => {
     if (previous.current === pathname) return
     previous.current = pathname
-    window.scrollTo(0, 0)
+    if (pathname !== '/') window.scrollTo(0, 0)
     main.current?.focus({ preventScroll: true })
   }, [pathname])
 
@@ -65,7 +67,7 @@ export function Shell() {
             인터넷이 끊겼어요. 서버가 필요 없는 기능은 계속 쓸 수 있어요.
           </p>
         )}
-        <ErrorBoundary key={pathname} inline><Outlet /></ErrorBoundary>
+        <ErrorBoundary key={pathname} inline><Outlet context={chat} /></ErrorBoundary>
       </main>
     </div>
   )

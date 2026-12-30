@@ -1,16 +1,14 @@
 import { ArrowRight } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import { FEATURES } from '../app/navigation'
-import { useAuth } from '../features/auth/authContext'
 import { usePageTitle } from '../lib/usePageTitle'
 
-export function HomePage() {
-  const { user } = useAuth()
-  usePageTitle('홈')
+export function FeaturesPage() {
+  usePageTitle('기능')
   return (
     <>
       <header className="page-head">
-        <h1>{user?.name}님, 안녕하세요</h1>
+        <h1>기능</h1>
         <p>사용할 기능을 골라 주세요.</p>
       </header>
       <ul className="feature-grid">
