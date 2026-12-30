@@ -11,7 +11,7 @@ const REASONS = {
 }
 
 /** 로그인·회원가입·비밀번호 찾기의 공통 틀: 왼쪽 소개, 오른쪽 입력. */
-export function AuthLayout({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
+export function AuthLayout({ title, lead, failure, children }: { title: string; lead: string; failure?: string; children: ReactNode }) {
   usePageTitle(title)
   const { reason } = useAuth()
   return (
@@ -28,7 +28,8 @@ export function AuthLayout({ title, lead, children }: { title: string; lead: str
         <div className="cover-form">
           <h1>{title}</h1>
           <p className="lead">{lead}</p>
-          {reason && <p role="status" className="form-error">{REASONS[reason]}</p>}
+          {/* 방금 시도한 결과가 있으면 그 문구만 보인다 */}
+          {reason && !failure && <p role="status" className="form-error cover-reason">{REASONS[reason]}</p>}
           {children}
         </div>
       </main>

@@ -128,6 +128,13 @@ test('다른 곳에서 로그인하면 이쪽은 로그아웃되고 이유를 �
   document.dispatchEvent(new Event('visibilitychange'))
   await screen.findByRole('heading', { name: '로그인' })
   expect(screen.getByText(/다른 곳에서 로그인했거나/)).toBeTruthy()
+  // 다시 로그인하다 실패하면 그 이유만 보인다
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('이메일'), 'a@b.kr')
+  await user.type(screen.getByLabelText('비밀번호'), 'wrong')
+  await user.click(screen.getByRole('button', { name: '로그인' }))
+  await screen.findByRole('alert')
+  expect(screen.queryByText(/다른 곳에서 로그인했거나/)).toBeNull()
 })
 
 test('로컬 개발에서는 admin으로 개발용 계정에 로그인한다', async () => {

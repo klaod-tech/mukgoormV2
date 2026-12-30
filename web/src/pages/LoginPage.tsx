@@ -37,7 +37,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="로그인" lead="가입한 이메일과 비밀번호로 로그인해요.">
+    <AuthLayout title="로그인" lead="가입한 이메일과 비밀번호로 로그인해요." failure={failure}>
       <form noValidate onSubmit={(event) => void submit(event)}>
         <Field label="이메일" name="email" type="email" autoComplete="username" maxLength={254} value={email} error={errors.email} onValue={setEmail} />
         <Field label="비밀번호" name="password" type="password" autoComplete="current-password" maxLength={72} value={password} error={errors.password} onValue={setPassword} />
