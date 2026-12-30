@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
+import { dateKey } from './features/schedule/dates'
+import { loadSchedules, saveSchedule } from './features/schedule/scheduleStore'
 
 const healthy = () => Response.json({ status: 'ok', db: 'ok', model: 'ok' })
 const fail = (status: number, code: string) => Response.json({ error: { code, message: 'x' } }, { status })
@@ -144,6 +146,48 @@ test('한글을 조합하는 중의 Enter와 Shift+Enter로는 보내지 않는�
   await user.type(input, '{Shift>}{Enter}{/Shift}')
   expect(screen.getByRole('log').textContent).toBe('')
   expect(input).toHaveProperty('value', '안녕\n')
+})
+
+test('일정을 더하고, 고치고, 지운다', async () => {
+  seed()
+  const user = userEvent.setup()
+  open('/features/schedule')
+  await user.click(await screen.findByRole('button', { name: '일정 추가' }))
+  await user.click(screen.getByRole('button', { name: '저장' }))
+  expect(screen.getByText('제목을 입력해 주세요.')).toBeTruthy()
+  await user.type(screen.getByLabelText('제목'), '팀 회의')
+  fireEvent.change(screen.getByLabelText('시작'), { target: { value: '15:00' } })
+  fireEvent.change(screen.getByLabelText('끝 (선택)'), { target: { value: '14:00' } })
+  await user.click(screen.getByRole('button', { name: '저장' }))
+  expect(screen.getByText('끝나는 시각은 시작보다 늦어야 해요.')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('끝 (선택)'), { target: { value: '16:00' } })
+  await user.click(screen.getByRole('button', { name: '저장' }))
+  expect(screen.getByRole('button', { name: /일정 1개/ })).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: /15:00 ~ 16:00 ?팀 회의/ }))
+  await user.click(screen.getByRole('switch', { name: '하루 종일' }))
+  await user.click(screen.getByRole('button', { name: '저장' }))
+  await user.click(screen.getByRole('button', { name: /하루 종일 ?팀 회의/ }))
+  await user.click(screen.getByRole('button', { name: '삭제' }))
+  await user.click(screen.getByRole('button', { name: '지우기' }))
+  expect(screen.getByText('이날은 일정이 없어요.')).toBeTruthy()
+})
+
+test('일정은 계정마다 따로 보이고, 탈퇴하면 지워진다', async () => {
+  seed()
+  const mine = { id: '1', title: '내 약속', date: dateKey(new Date()), start: null, end: null, memo: '' }
+  saveSchedule('a@b.kr', mine)
+  saveSchedule('other@b.kr', { ...mine, title: '남의 약속' })
+  const user = userEvent.setup()
+  open('/features/schedule')
+  await screen.findByRole('button', { name: /하루 종일 ?내 약속/ })
+  expect(screen.queryByText('남의 약속')).toBeNull()
+  await user.click(screen.getByRole('link', { name: '구름 계정 설정' }))
+  await user.click(await screen.findByRole('button', { name: '회원 탈퇴' }))
+  await user.click(screen.getByRole('button', { name: '탈퇴하기' }))
+  await screen.findByRole('heading', { name: '로그인' })
+  expect(loadSchedules('a@b.kr')).toEqual([])
+  expect(loadSchedules('other@b.kr')).toHaveLength(1)
 })
 
 test('메뉴의 기능 화면에서도 기능을 연다', async () => {

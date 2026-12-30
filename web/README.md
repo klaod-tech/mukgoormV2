@@ -15,7 +15,8 @@ npm run lint && npm test && npm run build   # CI와 같은 검사
 | `/login`, `/signup`, `/forgot-password` | 로그인, 회원가입(약관 → 계정 정보), 비밀번호 찾기(준비 중 안내) |
 | `/` | 대화창 (로그인 뒤 첫 화면). 지금은 예시 답변만 나온다 |
 | `/features` | 기능 카드 |
-| `/features/feature-1` ~ `3` | 기능 칸 (빈 배치) |
+| `/features/schedule` | 일정: 달력, 추가·수정·삭제. **지금은 이 브라우저에만 저장**한다 (`src/features/schedule/scheduleStore.ts`) |
+| `/features/feature-2`, `3` | 기능 칸 (빈 배치) |
 | `/settings/appearance`, `alerts`, `account` | 환경설정: 색상·화면 모드, 알림, 계정 |
 | `/error/request`, `server`, `offline`, `app` | 오류 화면 미리보기 |
 
