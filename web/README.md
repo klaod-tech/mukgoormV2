@@ -70,5 +70,5 @@ Cloudflare **Bot Fight Mode**는 켜지 않는다. 도메인 단위로 켜지고
 | GitHub (`docs/08_CICD_규칙.md` 7절) | `UPTIME_URL`, `UPTIME_ENABLED` | API 주소, `true` |
 
 - API 주소는 **`posegood.site` 아래**여야 한다. 다른 도메인이면 브라우저가 로그인 쿠키를 보내지 않는다. 그래서 Vercel 미리보기(`*.vercel.app`)는 주소를 비워 두고 체험용 로그인으로 쓴다.
-- 열기 전에 메모·요약 예제 API에 로그인을 요구하거나 지운다. 지금은 누구나 쓸 수 있다.
+- 메모·요약 예제 API는 로그인한 사람만 쓸 수 있지만, 메모는 로그인한 사람끼리 서로 보인다 (ADR 0006). 주제가 정해지면 지운다.
 - `infra/dev-account.sql`은 서버에서 실행하지 않는다.
