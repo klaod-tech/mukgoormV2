@@ -12,3 +12,15 @@ test('204는 오류가 아니다', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
   await expect(apiRequest('/x', { method: 'DELETE' })).resolves.toBeNull()
 })
+
+test('로그인 실패와 요청 제한은 뜻에 맞는 문장을 준다', async () => {
+  const reply = (status: number, code: string, headers = {}) =>
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: { code, message: 'x' } }, { status, headers })))
+  const message = () => apiRequest('/x').catch(errorMessage)
+  reply(401, 'INVALID_CREDENTIALS')
+  expect(await message()).toBe('이메일이나 비밀번호가 맞지 않아요.')
+  reply(401, 'UNAUTHORIZED')
+  expect(await message()).toContain('로그인이 필요해요')
+  reply(429, 'RATE_LIMITED', { 'Retry-After': '42' })
+  expect(await message()).toContain('42초 뒤')
+})

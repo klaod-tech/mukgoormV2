@@ -11,7 +11,7 @@ export function nameError(value: string) {
 }
 export function newPasswordError(value: string) {
   if (!value) return '비밀번호를 입력해 주세요.'
-  if (value.length < PASSWORD_MIN) return `비밀번호는 ${PASSWORD_MIN}자 이상으로 입력해 주세요.`
+  if ([...value].length < PASSWORD_MIN) return `비밀번호는 ${PASSWORD_MIN}자 이상으로 입력해 주세요.`
   return value.length > 72 ? '비밀번호가 너무 길어요. 조금 줄여 주세요.' : ''
 }
 export function repeatError(value: string, password: string) {

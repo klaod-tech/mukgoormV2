@@ -6,6 +6,9 @@ import { useAuth } from '../features/auth/authContext'
 import { emailError } from '../features/auth/validation'
 import { errorMessage } from '../lib/api'
 
+/** 로컬 개발(npm run dev)에서만 admin을 개발용 계정(infra/dev-account.sql)으로 바꾼다. 배포본에는 들어가지 않는다. */
+const accountEmail = (typed: string) => (import.meta.env.DEV && typed.trim() === 'admin' ? 'admin@dev.local' : typed)
+
 /** 로그인에 성공하면 App의 GuestOnly가 원래 가려던 화면으로 보낸다. */
 export function LoginPage() {
   const { login } = useAuth()
@@ -17,13 +20,14 @@ export function LoginPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const next = { email: emailError(email), password: password ? '' : '비밀번호를 입력해 주세요.' }
+    const account = accountEmail(email)
+    const next = { email: emailError(account), password: password ? '' : '비밀번호를 입력해 주세요.' }
     setErrors(next)
     setFailure('')
     if (next.email || next.password) return focusFirstError(event.currentTarget)
     setBusy(true)
     try {
-      await login(email, password)
+      await login(account, password)
     } catch (error) {
       setPassword('')
       setFailure(errorMessage(error))

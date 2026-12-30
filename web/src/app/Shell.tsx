@@ -42,7 +42,10 @@ export function Shell() {
           ))}
         </nav>
         <div className="sidebar-foot">
-          <p className={`server-status is-${status}`}><i aria-hidden="true" />{STATUS_LABEL[status]}</p>
+          {/* 평소에는 비워 두고, 알릴 일이 있을 때만 보여 준다 */}
+          {status !== 'ok' && status !== 'checking' && (
+            <p className={`server-status is-${status}`}><i aria-hidden="true" />{STATUS_LABEL[status]}</p>
+          )}
           <div className="me">
             <NavLink to="/settings/account" className="me-link" aria-label={`${name} 계정 설정`}>
               <span className="avatar" aria-hidden="true">{name.slice(0, 1)}</span>

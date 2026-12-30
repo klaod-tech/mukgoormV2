@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BRAND } from '../../brand'
 import { BrandMark } from '../../components/BrandMark'
 import { usePageTitle } from '../../lib/usePageTitle'
+import { IS_TRIAL } from './authApi'
 
 /** 로그인·회원가입·비밀번호 찾기의 공통 틀: 왼쪽 소개, 오른쪽 입력. */
 export function AuthLayout({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
@@ -27,8 +28,9 @@ export function AuthLayout({ title, lead, children }: { title: string; lead: str
   )
 }
 
-/** 백엔드 인증이 붙으면 지운다. */
+/** API 주소가 없는 배포본에서만 보인다. */
 export function TrialNote() {
+  if (!IS_TRIAL) return null
   return (
     <p className="trial-note">
       <strong>체험용 화면이에요.</strong> 이메일과 이름은 이 브라우저에만 저장하고, 비밀번호는 저장하거나 확인하지 않아요. 평소 쓰는 비밀번호는 넣지 마세요.

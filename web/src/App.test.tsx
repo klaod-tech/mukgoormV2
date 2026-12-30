@@ -5,15 +5,51 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 
 const healthy = () => Response.json({ status: 'ok', db: 'ok', model: 'ok' })
-beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => healthy())))
+const fail = (status: number, code: string) => Response.json({ error: { code, message: 'x' } }, { status })
+
+/** 계약(contracts/openapi.yaml)대로 답하는 가짜 서버 */
+let server: { accounts: { email: string; name: string; password: string }[]; session: string | null; health: () => Promise<Response> }
+beforeEach(() => {
+  server = { accounts: [], session: null, health: async () => healthy() }
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    const body = init.body ? JSON.parse(init.body as string) : {}
+    const mine = server.accounts.find((a) => a.email === server.session)
+    const reply = ({ email, name }: { email: string; name: string }, status = 200) => Response.json({ email, name }, { status })
+    switch (`${init.method} ${url}`) {
+      case 'GET /health':
+        return server.health()
+      case 'POST /api/v1/auth/signup': {
+        if (server.accounts.some((a) => a.email === body.email)) return fail(409, 'EMAIL_TAKEN')
+        server.accounts.push(body)
+        server.session = body.email
+        return reply(body, 201)
+      }
+      case 'POST /api/v1/auth/login': {
+        const found = server.accounts.find((a) => a.email === body.email && a.password === body.password)
+        if (!found) return fail(401, 'INVALID_CREDENTIALS')
+        server.session = found.email
+        return reply(found)
+      }
+      case 'POST /api/v1/auth/logout':
+        server.session = null
+        return new Response(null, { status: 204 })
+    }
+    if (url !== '/api/v1/me') throw new Error(`계약에 없는 요청: ${init.method} ${url}`)
+    if (!mine) return fail(401, 'UNAUTHORIZED')
+    if (init.method === 'PATCH') mine.name = body.name
+    if (init.method !== 'DELETE') return reply(mine)
+    server.accounts = server.accounts.filter((a) => a !== mine)
+    return new Response(null, { status: 204 })
+  }))
+})
 
 const open = (path = '/') => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
 const seed = (signedIn = true) => {
-  localStorage.setItem('mukgoorm.trial.accounts', JSON.stringify([{ email: 'a@b.kr', name: '구름' }]))
-  if (signedIn) localStorage.setItem('mukgoorm.trial.session', JSON.stringify('a@b.kr'))
+  server.accounts = [{ email: 'a@b.kr', name: '구름', password: 'right-password' }]
+  if (signedIn) server.session = 'a@b.kr'
 }
 
-test('회원가입하면 홈으로 들어가고, 비밀번호는 어디에도 저장하지 않는다', async () => {
+test('회원가입하면 홈으로 들어가고, 브라우저에는 계정 정보를 남기지 않는다', async () => {
   const user = userEvent.setup()
   open('/signup')
   expect(await screen.findByRole('button', { name: '다음' })).toHaveProperty('disabled', true)
@@ -25,8 +61,9 @@ test('회원가입하면 홈으로 들어가고, 비밀번호는 어디에도 �
   await user.type(screen.getByLabelText('비밀번호 확인'), 'secret-pass-123')
   await user.click(screen.getByRole('button', { name: '가입하기' }))
   await screen.findByRole('heading', { name: '새구름님, 안녕하세요' })
-  expect(JSON.stringify({ ...localStorage })).toContain('new@example.com')
-  expect(JSON.stringify({ ...localStorage })).not.toContain('secret-pass')
+  expect(server.accounts).toEqual([{ email: 'New@Example.com', name: '새구름', password: 'secret-pass-123' }])
+  expect(localStorage.length).toBe(0)
+  expect(screen.queryByText(/체험용/)).toBeNull()
 })
 
 test('잘못 입력하면 칸 아래에 이유가 나오고 가입되지 않는다', async () => {
@@ -41,26 +78,37 @@ test('잘못 입력하면 칸 아래에 이유가 나오고 가입되지 않는�
   for (const text of ['이메일 주소 형식을 확인해 주세요.', '이름을 입력해 주세요.', '비밀번호는 12자 이상으로 입력해 주세요.', '비밀번호가 서로 달라요.'])
     expect(screen.getByText(text)).toBeTruthy()
   await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('이메일')))
-  expect(localStorage.length).toBe(0)
+  expect(server.accounts).toEqual([])
 })
 
-test('가입하지 않은 이메일로는 로그인할 수 없다', async () => {
+test('비밀번호가 틀리면 로그인할 수 없다', async () => {
+  seed(false)
   const user = userEvent.setup()
   open('/login')
-  await user.type(await screen.findByLabelText('이메일'), 'nobody@b.kr')
+  await user.type(await screen.findByLabelText('이메일'), 'a@b.kr')
   await user.type(screen.getByLabelText('비밀번호'), 'x')
   await user.click(screen.getByRole('button', { name: '로그인' }))
-  expect((await screen.findByRole('alert')).textContent).toContain('가입한 계정이 없어요')
+  expect((await screen.findByRole('alert')).textContent).toContain('이메일이나 비밀번호가 맞지 않아요')
 })
 
 test('로그인 없이 연 화면은 로그인한 뒤 그 화면으로 돌아간다', async () => {
   seed(false)
   const user = userEvent.setup()
   open('/features/feature-2')
-  await user.type(await screen.findByLabelText('이메일'), 'A@b.kr')
-  await user.type(screen.getByLabelText('비밀번호'), 'x')
+  await user.type(await screen.findByLabelText('이메일'), 'a@b.kr')
+  await user.type(screen.getByLabelText('비밀번호'), 'right-password')
   await user.click(screen.getByRole('button', { name: '로그인' }))
   await screen.findByRole('heading', { name: '기능 2' })
+})
+
+test('로컬 개발에서는 admin으로 개발용 계정에 로그인한다', async () => {
+  server.accounts = [{ email: 'admin@dev.local', name: '개발자', password: '1234' }]
+  const user = userEvent.setup()
+  open('/login')
+  await user.type(await screen.findByLabelText('이메일'), 'admin')
+  await user.type(screen.getByLabelText('비밀번호'), '1234')
+  await user.click(screen.getByRole('button', { name: '로그인' }))
+  await screen.findByRole('heading', { name: '개발자님, 안녕하세요' })
 })
 
 test('로그아웃하면 로그인 화면으로 간다', async () => {
@@ -69,7 +117,7 @@ test('로그아웃하면 로그인 화면으로 간다', async () => {
   open()
   await user.click(await screen.findByRole('button', { name: '로그아웃' }))
   await screen.findByRole('heading', { name: '로그인' })
-  expect(localStorage.getItem('mukgoorm.trial.session')).toBeNull()
+  expect(server.session).toBeNull()
 })
 
 test('이름을 바꾸고, 탈퇴는 확인한 뒤에만 된다', async () => {
@@ -83,11 +131,21 @@ test('이름을 바꾸고, 탈퇴는 확인한 뒤에만 된다', async () => {
   await screen.findByText('이름을 저장했어요.')
   await user.click(screen.getByRole('button', { name: '회원 탈퇴' }))
   await user.click(screen.getByRole('button', { name: '취소' }))
-  expect(localStorage.getItem('mukgoorm.trial.accounts')).toContain('먹구름')
+  expect(server.accounts[0]?.name).toBe('먹구름')
   await user.click(screen.getByRole('button', { name: '회원 탈퇴' }))
   await user.click(screen.getByRole('button', { name: '탈퇴하기' }))
   await screen.findByRole('heading', { name: '로그인' })
-  expect(localStorage.getItem('mukgoorm.trial.accounts')).toBe('[]')
+  expect(server.accounts).toEqual([])
+})
+
+test('쓰는 도중에 로그인이 끝나면 로그인 화면으로 보낸다', async () => {
+  seed()
+  const user = userEvent.setup()
+  open('/settings/account')
+  await user.type(await screen.findByLabelText('이름'), '2')
+  server.session = null
+  await user.click(screen.getByRole('button', { name: '저장' }))
+  await screen.findByRole('heading', { name: '로그인' })
 })
 
 test('화면 설정을 고르면 바로 적용하고 저장한다', async () => {
@@ -101,17 +159,26 @@ test('화면 설정을 고르면 바로 적용하고 저장한다', async () => 
 })
 
 test.each([
-  ['정상', async () => healthy(), '서버 정상'],
   ['모델만 죽음', async () => Response.json({ status: 'ok', db: 'ok', model: 'down' }), '일부 기능 점검 중'],
   ['DB 죽음', async () => Response.json({ status: 'down', db: 'down', model: 'ok' }, { status: 503 }), '서버 점검 중'],
   ['JSON이 아닌 응답', async () => new Response('<html>'), '서버 점검 중'],
   ['연결 실패', async () => { throw new TypeError('failed') }, '서버 점검 중'],
 ])('서버 상태 표시: %s', async (_name, reply, label) => {
   seed()
-  vi.stubGlobal('fetch', vi.fn(reply))
+  server.health = reply
   open()
   await screen.findByText(label)
   expect(screen.getByRole('heading', { name: '구름님, 안녕하세요' })).toBeTruthy()
+})
+
+test('서버가 정상이면 상태 문구를 띄우지 않는다', async () => {
+  seed()
+  server.health = vi.fn(async () => healthy())
+  open()
+  await screen.findByRole('heading', { name: '구름님, 안녕하세요' })
+  await waitFor(() => expect(server.health).toHaveBeenCalled())
+  await new Promise((done) => setTimeout(done, 50))
+  expect(screen.queryByText(/^서버 /)).toBeNull()
 })
 
 test('인터넷이 끊기면 안내를 띄우고 화면은 그대로 둔다', async () => {
@@ -131,10 +198,9 @@ test.each(['/nowhere', '/error/toString', '/features/none', '/settings/none'])('
   await screen.findByRole('heading', { name: '페이지를 찾을 수 없어요' })
 })
 
-test('저장소 값이 깨져 있어도 로그인 화면이 뜬다', async () => {
+test('서버에 연결하지 못해도 로그인 화면이 뜬다', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  localStorage.setItem('mukgoorm.trial.accounts', '{broken')
-  localStorage.setItem('mukgoorm.trial.session', '[1]')
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('failed') }))
   open()
   await screen.findByRole('heading', { name: '로그인' })
 })
