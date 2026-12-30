@@ -26,6 +26,7 @@ async fn main() {
         db,
         model: ModelClient::new(&config.model_url),
         alerts: alerter.clone(),
+        login_guard: Default::default(),
     };
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", config.port))
         .await

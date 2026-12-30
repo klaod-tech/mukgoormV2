@@ -2,7 +2,8 @@
 //! 자바로 치면 `@ControllerAdvice` + 예외 클래스들을 enum 하나로 모은 것.
 
 use axum::{
-    http::StatusCode,
+    extract::rejection::JsonRejection,
+    http::{header::RETRY_AFTER, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
@@ -12,6 +13,19 @@ use serde_json::json;
 pub enum AppError {
     #[error("{0}")]
     Validation(String),
+    #[error("로그인이 필요합니다")]
+    Unauthorized,
+    /// 이메일이 없는 것과 비밀번호가 틀린 것을 구분해 주지 않는다 (가입 여부가 드러나지 않게)
+    #[error("이메일이나 비밀번호가 맞지 않습니다")]
+    InvalidCredentials,
+    #[error("이미 가입한 이메일입니다")]
+    EmailTaken,
+    /// 남은 초. 응답의 Retry-After 헤더로도 나간다
+    #[error("요청이 너무 잦습니다. {0}초 뒤에 다시 시도하세요")]
+    RateLimited(u64),
+    /// 일어나면 안 되는 서버 안쪽 오류. 설명은 로그에만 남긴다
+    #[error("서버 내부 오류")]
+    Internal(&'static str),
     #[error("{0}을(를) 찾을 수 없습니다")]
     NotFound(&'static str),
     /// 모델 서비스가 죽었거나 응답이 늦다. API는 살아 있고 이 기능만 503 (운영 원칙: 서버 없이 되는 기능은 계속)
@@ -31,6 +45,8 @@ pub enum ErrorKind {
     DbError,
     /// 모델 서비스를 부르지 못함 → "model 연결 끊김" 상태 알림
     ModelDown,
+    /// 그 밖의 서버 내부 오류 → 500 오류 알림
+    Internal,
 }
 
 impl AppError {
@@ -44,8 +60,16 @@ impl AppError {
             ) => Some(ErrorKind::DbDown),
             AppError::Db(_) => Some(ErrorKind::DbError),
             AppError::ModelUnavailable => Some(ErrorKind::ModelDown),
+            AppError::Internal(_) => Some(ErrorKind::Internal),
             _ => None,
         }
+    }
+}
+
+/// 요청 본문이 JSON이 아니거나 칸이 빠졌을 때도 같은 오류 형식으로 답한다
+impl From<JsonRejection> for AppError {
+    fn from(_: JsonRejection) -> Self {
+        AppError::Validation("요청 본문의 형식이 맞지 않습니다".into())
     }
 }
 
@@ -54,6 +78,14 @@ impl IntoResponse for AppError {
         let kind = self.kind();
         let (status, code) = match &self {
             AppError::Validation(_) => (StatusCode::UNPROCESSABLE_ENTITY, "VALIDATION_ERROR"),
+            AppError::Unauthorized => (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"),
+            AppError::InvalidCredentials => (StatusCode::UNAUTHORIZED, "INVALID_CREDENTIALS"),
+            AppError::EmailTaken => (StatusCode::CONFLICT, "EMAIL_TAKEN"),
+            AppError::RateLimited(_) => (StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED"),
+            AppError::Internal(what) => {
+                tracing::error!(what, "서버 내부 오류");
+                (StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
+            }
             AppError::NotFound(_) => (StatusCode::NOT_FOUND, "NOT_FOUND"),
             AppError::ModelUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "MODEL_UNAVAILABLE"),
             AppError::Db(e) => {
@@ -62,7 +94,7 @@ impl IntoResponse for AppError {
             }
         };
         let message = match &self {
-            AppError::Db(_) => "서버 오류".to_string(),
+            AppError::Db(_) | AppError::Internal(_) => "서버 오류".to_string(),
             other => other.to_string(),
         };
         let mut res = (
@@ -70,6 +102,9 @@ impl IntoResponse for AppError {
             Json(json!({ "error": { "code": code, "message": message } })),
         )
             .into_response();
+        if let AppError::RateLimited(secs) = &self {
+            res.headers_mut().insert(RETRY_AFTER, (*secs).into());
+        }
         if let Some(k) = kind {
             res.extensions_mut().insert(k);
         }

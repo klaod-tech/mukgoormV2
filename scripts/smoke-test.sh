@@ -33,10 +33,18 @@ if [ "${SMOKE_WRITE:-}" = "1" ]; then
   echo "✅ 메모 → 요약 흐름 OK"
 fi
 
-# ── 프로젝트 전용 확인 (예시) ──────────────────────────
-# 로그인 없이 보호된 API를 부르면 401이어야 한다
-# code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/items")
-# [ "$code" = "401" ] || { echo "❌ 인증 없이 /items 가 $code"; exit 1; }
-# echo "✅ 인증 검사 OK"
+# ── 프로젝트 전용 확인: 로그인 (ADR 0005) ──────────────────────────
+code=$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$BASE/api/v1/me")
+[ "$code" = "401" ] || { echo "❌ 로그인 없이 /api/v1/me 가 $code"; exit 1; }
+echo "✅ 로그인 없는 요청 차단 OK"
+if [ "${SMOKE_WRITE:-}" = "1" ]; then
+  email="smoke-$(date +%s)-$$@example.com"
+  cookie=$(curl -fsS --max-time 10 -D - -o /dev/null -H 'content-type: application/json' \
+    -d "{\"email\":\"$email\",\"name\":\"smoke\",\"password\":\"smoke-password-1\"}" "$BASE/api/v1/auth/signup" \
+    | sed -nE 's/^set-cookie: ([^;]+).*/\1/Ip' | tr -d '\r')
+  curl -fsS --max-time 5 -H "cookie: $cookie" "$BASE/api/v1/me" | grep -q "$email" || { echo "❌ 가입 후 /api/v1/me 실패"; exit 1; }
+  curl -fsS --max-time 5 -X DELETE -H "cookie: $cookie" "$BASE/api/v1/me" || { echo "❌ 탈퇴 실패"; exit 1; }
+  echo "✅ 가입 → 내 계정 → 탈퇴 흐름 OK"
+fi
 
 echo "✅ 스모크 테스트 통과"

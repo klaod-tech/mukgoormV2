@@ -31,6 +31,7 @@ fn state(db: PgPool, model_url: &str) -> AppState {
         db,
         model: ModelClient::new(model_url),
         alerts: api::alerts::Alerter::off(),
+        login_guard: Default::default(),
     }
 }
 
