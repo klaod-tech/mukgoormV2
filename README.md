@@ -7,7 +7,7 @@
 | 배포된 화면 | https://mukgoorm.posegood.site |
 | 개발 환경 한 번에 설치, 실행 방법 | [`setup/`](setup/README.md) |
 | 날짜별 작업 기록 | [`logs/`](logs/README.md) |
-| 남은 작업 | [`tasks.md`](tasks.md), 화면은 [`docs/fe/fe_next.md`](docs/fe/fe_next.md) |
+| 남은 작업 | [`tasks.md`](tasks.md), 화면은 [`docs/fe/fe_next.md`](docs/fe/fe_next.md), 서버는 [`docs/server/server_next.md`](docs/server/server_next.md) |
 
 ## 템플릿 설명 (TeamProjectBase)
 
