@@ -1,7 +1,7 @@
 //! 회원가입, 로그인, 로그아웃, 내 계정. 계약: contracts/openapi.yaml
 
 use axum::{
-    extract::{FromRequest, State},
+    extract::State,
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
     Json,
@@ -11,13 +11,9 @@ use serde::Deserialize;
 use crate::{
     auth::{clear_cookie, end_session, start_session, User},
     error::AppError,
+    routes::Body,
     AppState,
 };
-
-/// `Json`과 같지만, 형식이 틀렸을 때도 공통 오류 형식으로 답한다
-#[derive(FromRequest)]
-#[from_request(via(Json), rejection(AppError))]
-pub struct Body<T>(T);
 
 // 비밀번호가 로그에 찍히지 않도록 아래 구조체에는 Debug를 붙이지 않는다
 #[derive(Deserialize)]

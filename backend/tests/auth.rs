@@ -20,7 +20,7 @@ fn router(db: &PgPool) -> Router {
         alerts: Alerter::off(),
         login_guard: Default::default(),
     };
-    app(state, &["https://web.example".to_string()])
+    app(state, &["https://web.example/".to_string()])
 }
 
 async fn send(r: &Router, method: &str, uri: &str, cookie: &str, body: Value) -> Response<Body> {

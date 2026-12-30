@@ -78,7 +78,8 @@ pub fn app(state: AppState, cors_origins: &[String]) -> Router {
     if !cors_origins.is_empty() {
         let origins = cors_origins
             .iter()
-            .filter_map(|o| o.parse().ok())
+            // 브라우저가 보내는 출처에는 끝 슬래시가 없다. 주소창에서 복사한 `https://.../`도 받아 준다
+            .filter_map(|o| o.trim_end_matches('/').parse().ok())
             .collect::<Vec<_>>();
         router = router.layer(
             CorsLayer::new()
