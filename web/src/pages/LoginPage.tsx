@@ -2,12 +2,17 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { focusFirstError, Field } from '../components/Field'
 import { AuthLayout, TrialNote } from '../features/auth/AuthLayout'
+import { IS_TRIAL } from '../features/auth/authApi'
 import { useAuth } from '../features/auth/authContext'
+import { DEV_EMAIL } from '../features/auth/trialAuth'
 import { emailError } from '../features/auth/validation'
 import { ApiError, errorMessage } from '../lib/api'
 
-/** 로컬 개발(npm run dev)에서만 admin을 개발용 계정(infra/dev-account.sql)으로 바꾼다. 배포본에는 들어가지 않는다. */
-const accountEmail = (typed: string) => (import.meta.env.DEV && typed.trim() === 'admin' ? 'admin@dev.local' : typed)
+/**
+ * 짧은 아이디 admin을 개발용 계정으로 바꾼다. 로컬 개발(infra/dev-account.sql)과 체험용 배포본에서만 된다.
+ * API 주소가 있는 배포본(실제 로그인)에서는 동작하지 않는다.
+ */
+const accountEmail = (typed: string) => ((import.meta.env.DEV || IS_TRIAL) && typed.trim() === 'admin' ? DEV_EMAIL : typed)
 
 /** 로그인에 성공하면 App의 GuestOnly가 원래 가려던 화면으로 보낸다. */
 export function LoginPage() {

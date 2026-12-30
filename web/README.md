@@ -34,7 +34,7 @@ npm run lint && npm test && npm run build   # CI와 같은 검사
 | `VITE_API_BASE_URL`이 없는 배포본 | **체험용.** 이메일과 이름만 브라우저에 저장하고 비밀번호는 확인하지 않는다. 화면에도 안내가 나온다 |
 
 - 로컬에서 로그인하려면 백엔드가 켜져 있어야 한다: 저장소 맨 위에서 `docker compose -f infra/docker-compose.yml up -d --build`
-- 개발용 계정: `infra/dev-account.sql`을 로컬 DB에 한 번 넣으면(파일 안의 명령) `npm run dev` 화면에서 `admin` / `1234`로 로그인된다. 배포한 서버에는 넣지 않는다.
+- 개발용 계정: `infra/dev-account.sql`을 로컬 DB에 한 번 넣으면(파일 안의 명령) `npm run dev` 화면에서 `admin` / `1234`로 로그인된다. 배포한 서버에는 넣지 않는다. 체험용 배포본에서도 `admin`으로 들어갈 수 있고, API 주소를 넣으면(실제 로그인) 자동으로 막힌다.
 - 비밀번호 찾기는 아직 없다 (메일 발송 수단을 정한 뒤).
 
 ## 도메인 연결 (Vercel + Cloudflare)
