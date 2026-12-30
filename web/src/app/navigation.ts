@@ -1,0 +1,18 @@
+import { GearSix, House, SquaresFour, type Icon } from '@phosphor-icons/react'
+
+/**
+ * 기능 칸. 주제가 정해지면 이름·설명·아이콘을 바꾸고, 만든 화면을 App.tsx의 경로에 잇는다.
+ * 칸을 늘리거나 줄이면 메뉴와 홈 카드가 함께 바뀐다.
+ */
+export type Feature = { id: string; label: string; description: string; icon: Icon }
+export const FEATURES: Feature[] = [
+  { id: 'feature-1', label: '기능 1', description: '첫 번째 기능이 들어갈 자리예요.', icon: SquaresFour },
+  { id: 'feature-2', label: '기능 2', description: '두 번째 기능이 들어갈 자리예요.', icon: SquaresFour },
+  { id: 'feature-3', label: '기능 3', description: '세 번째 기능이 들어갈 자리예요.', icon: SquaresFour },
+]
+
+export const NAV: { to: string; label: string; icon: Icon }[] = [
+  { to: '/', label: '홈', icon: House },
+  ...FEATURES.map(({ id, label, icon }) => ({ to: `/features/${id}`, label, icon })),
+  { to: '/settings', label: '설정', icon: GearSix },
+]

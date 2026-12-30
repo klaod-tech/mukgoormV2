@@ -6,3 +6,17 @@ erDiagram
         text body
         timestamptz created_at
     }
+    users {
+        bigserial id PK
+        varchar email
+        varchar name
+        text password_hash
+        timestamptz created_at
+    }
+    sessions {
+        bytea token_hash PK
+        bigint user_id FK
+        timestamptz created_at
+        timestamptz expires_at
+    }
+    users ||--o{ sessions : "user_id"

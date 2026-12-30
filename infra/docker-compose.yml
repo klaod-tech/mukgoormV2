@@ -1,5 +1,5 @@
 # 전체 실행: docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build
-# 바깥에 여는 포트는 api(8000)뿐이다. model과 postgres는 compose 내부 망에서만 보인다.
+# 여는 포트는 api(8000)뿐이고, 이 PC(localhost)에서만 접속된다. model과 postgres는 compose 내부 망에서만 보인다.
 name: mukgoormv2
 
 services:
@@ -39,7 +39,8 @@ services:
       ALERT_ENABLED: ${ALERT_ENABLED:-false}
       ALERT_DISCORD_WEBHOOK_URL: ${ALERT_DISCORD_WEBHOOK_URL:-}
     ports:
-      - "8000:8000"
+      # 이 PC 안에서만 연다. 바깥에는 Cloudflare Tunnel로 내보내야 봇 차단을 우회할 수 없다
+      - "127.0.0.1:8000:8000"
 
 volumes:
   pgdata:

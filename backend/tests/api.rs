@@ -31,6 +31,7 @@ fn state(db: PgPool, model_url: &str) -> AppState {
         db,
         model: ModelClient::new(model_url),
         alerts: api::alerts::Alerter::off(),
+        login_guard: Default::default(),
     }
 }
 
@@ -158,4 +159,38 @@ async fn summary_returns_503_when_model_is_down(db: PgPool) {
         (s, v["error"]["code"].as_str()),
         (503, Some("MODEL_UNAVAILABLE"))
     );
+}
+
+/// 입력 문제는 422로 답한다. 503이면 "모델 장애" 알림이 잘못 나간다.
+#[sqlx::test(migrations = "./migrations")]
+async fn unusable_text_is_input_error_not_model_failure(db: PgPool) {
+    let r = app(state(db, "http://127.0.0.1:1"), &[]); // 모델을 부르면 503이 된다
+    for (text, expected) in [
+        (String::new(), 422),
+        (" \n ".into(), 422),
+        ("가".repeat(20_001), 422),
+        ("가".repeat(20_000), 503),
+    ] {
+        let body = json!({"title": "t", "body": text});
+        let (_, note) = call(r.clone(), "POST", "/api/v1/notes", Some(body)).await;
+        let body = json!({"note_id": note["id"]});
+        let (s, _) = call(r.clone(), "POST", "/api/v1/summaries", Some(body)).await;
+        assert_eq!(s, expected);
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn malformed_note_uses_common_error_format(db: PgPool) {
+    let r = app(state(db, "http://127.0.0.1:1"), &[]);
+    for body in [
+        json!({"title": "a\u{0}b", "body": "x"}),
+        json!({"title": "a", "body": "x\u{0}"}),
+        json!({"title": "a"}),
+    ] {
+        let (s, v) = call(r.clone(), "POST", "/api/v1/notes", Some(body)).await;
+        assert_eq!(
+            (s, v["error"]["code"].as_str()),
+            (422, Some("VALIDATION_ERROR"))
+        );
+    }
 }
