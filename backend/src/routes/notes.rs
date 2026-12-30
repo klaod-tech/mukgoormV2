@@ -8,7 +8,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{error::AppError, routes::Body, AppState};
+use crate::{auth::User, error::AppError, routes::Body, AppState};
 
 /// DB 한 줄 = 응답 한 건. `sqlx::FromRow`가 SELECT 결과를 이 구조체로 채운다 (JPA 엔티티 매핑과 비슷)
 #[derive(Serialize, sqlx::FromRow)]
@@ -41,7 +41,9 @@ impl NoteCreate {
     }
 }
 
-pub async fn list(State(state): State<AppState>) -> Result<Json<Vec<Note>>, AppError> {
+/// `_user: User` = 로그인해야 부를 수 있다 (ADR 0006). 값을 쓰지 않아도 인자에 적으면 검사가 돈다.
+/// 이 예제에는 메모 주인이 없다. 실제 기능은 `user.id`로 자기 것만 다루게 한다.
+pub async fn list(State(state): State<AppState>, _user: User) -> Result<Json<Vec<Note>>, AppError> {
     let rows = sqlx::query_as::<_, Note>(
         "SELECT id, title, body, created_at FROM notes ORDER BY id DESC LIMIT 50",
     )
@@ -52,6 +54,7 @@ pub async fn list(State(state): State<AppState>) -> Result<Json<Vec<Note>>, AppE
 
 pub async fn create(
     State(state): State<AppState>,
+    _user: User,
     Body(input): Body<NoteCreate>,
 ) -> Result<(StatusCode, Json<Note>), AppError> {
     input.validate()?;
@@ -67,6 +70,7 @@ pub async fn create(
 
 pub async fn get(
     State(state): State<AppState>,
+    _user: User,
     Path(id): Path<i64>,
 ) -> Result<Json<Note>, AppError> {
     find(&state, id).await.map(Json)

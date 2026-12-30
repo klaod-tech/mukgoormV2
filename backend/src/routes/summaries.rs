@@ -4,6 +4,7 @@ use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    auth::User,
     error::AppError,
     routes::{notes, Body},
     AppState,
@@ -27,6 +28,7 @@ pub struct Summary {
 
 pub async fn create(
     State(state): State<AppState>,
+    _user: User,
     Body(input): Body<SummaryCreate>,
 ) -> Result<Json<Summary>, AppError> {
     let max = input.max_sentences.unwrap_or(2);

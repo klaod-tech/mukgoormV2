@@ -2,6 +2,8 @@
 //! 실행: DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres cargo test
 //! 모델 서비스는 가짜 서버를 띄워 대신한다 (Python 없이 돈다).
 
+mod common;
+
 use api::{app, model_client::ModelClient, AppState};
 use axum::{body::Body, http::Request, routing::get, routing::post, Json, Router};
 use http_body_util::BodyExt;
@@ -36,7 +38,10 @@ fn state(db: PgPool, model_url: &str) -> AppState {
 }
 
 async fn call(router: Router, method: &str, uri: &str, body: Option<Value>) -> (u16, Value) {
-    let mut req = Request::builder().method(method).uri(uri);
+    let mut req = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("cookie", common::COOKIE);
     let body = match body {
         Some(v) => {
             req = req.header("content-type", "application/json");
@@ -75,6 +80,7 @@ async fn health_reports_db_and_model(db: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn notes_create_list_get(db: PgPool) {
+    common::sign_in(&db).await;
     let r = app(state(db, "http://127.0.0.1:1"), &[]);
     let (s, created) = call(
         r.clone(),
@@ -99,6 +105,7 @@ async fn notes_create_list_get(db: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn note_title_is_validated(db: PgPool) {
+    common::sign_in(&db).await;
     let r = app(state(db, "http://127.0.0.1:1"), &[]);
     let (s, err) = call(
         r,
@@ -115,6 +122,7 @@ async fn note_title_is_validated(db: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn summary_calls_model_service(db: PgPool) {
+    common::sign_in(&db).await;
     let model = fake_model().await;
     let r = app(state(db, &model), &[]);
     let (_, note) = call(
@@ -140,6 +148,7 @@ async fn summary_calls_model_service(db: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn summary_returns_503_when_model_is_down(db: PgPool) {
+    common::sign_in(&db).await;
     let r = app(state(db, "http://127.0.0.1:1"), &[]);
     let (_, note) = call(
         r.clone(),
@@ -164,6 +173,7 @@ async fn summary_returns_503_when_model_is_down(db: PgPool) {
 /// 입력 문제는 422로 답한다. 503이면 "모델 장애" 알림이 잘못 나간다.
 #[sqlx::test(migrations = "./migrations")]
 async fn unusable_text_is_input_error_not_model_failure(db: PgPool) {
+    common::sign_in(&db).await;
     let r = app(state(db, "http://127.0.0.1:1"), &[]); // 모델을 부르면 503이 된다
     for (text, expected) in [
         (String::new(), 422),
@@ -181,6 +191,7 @@ async fn unusable_text_is_input_error_not_model_failure(db: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn malformed_note_uses_common_error_format(db: PgPool) {
+    common::sign_in(&db).await;
     let r = app(state(db, "http://127.0.0.1:1"), &[]);
     for body in [
         json!({"title": "a\u{0}b", "body": "x"}),
@@ -193,4 +204,30 @@ async fn malformed_note_uses_common_error_format(db: PgPool) {
             (422, Some("VALIDATION_ERROR"))
         );
     }
+}
+
+/// 로그인 없이 되는 것은 상태 확인과 가입·로그인·로그아웃뿐이다 (ADR 0006).
+/// 경로를 새로 만들고 로그인을 빠뜨리면 여기서 걸린다.
+#[sqlx::test(migrations = "./migrations")]
+async fn every_other_route_needs_login(db: PgPool) {
+    let open = [
+        "/health",
+        "/api/v1/auth/signup",
+        "/api/v1/auth/login",
+        "/api/v1/auth/logout",
+    ];
+    let r = app(state(db.clone(), "http://127.0.0.1:1"), &[]); // sign_in을 부르지 않아 쿠키가 가짜다
+    for route in api::ROUTES.iter().filter(|p| !open.contains(p)) {
+        let uri = route.replace("{id}", "1");
+        for method in ["GET", "POST", "PUT", "PATCH", "DELETE"] {
+            let body = json!({"title": "t", "body": "b", "note_id": 1, "name": "n"});
+            let (s, _) = call(r.clone(), method, &uri, Some(body)).await;
+            assert!(s == 401 || s == 405, "{method} {route} → {s}"); // 405 = 없는 메서드
+        }
+    }
+    let (notes,): (i64,) = sqlx::query_as("SELECT count(*) FROM notes")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(notes, 0);
 }

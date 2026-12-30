@@ -1,6 +1,8 @@
 //! 장애 알림 시험 (`docs/08_CICD_규칙.md` 7절). **실제로 보내지 않는다** — 메모리로 받아 "보내려 한 내용"만 본다.
 //! 환경변수를 읽지 않으므로 개발자 `.env`에 알림을 켜 두어도 시험이 팀 대화방으로 새지 않는다.
 
+mod common;
+
 use std::{
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -124,7 +126,10 @@ async fn start_and_stop_are_sent_once() {
 }
 
 async fn status(router: Router, method: &str, uri: &str, body: Option<&str>) -> u16 {
-    let mut req = Request::builder().method(method).uri(uri);
+    let mut req = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("cookie", common::COOKIE);
     if body.is_some() {
         req = req.header("content-type", "application/json");
     }
@@ -141,6 +146,7 @@ async fn status(router: Router, method: &str, uri: &str, body: Option<&str>) -> 
 
 #[sqlx::test(migrations = "./migrations")]
 async fn model_down_alert_once_then_recovery_via_health(db: PgPool) {
+    common::sign_in(&db).await;
     let (a, sent, _) = memory_alerter();
     let down = app(
         AppState {
@@ -259,6 +265,7 @@ async fn panic_sends_route_template_without_values(db: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn client_errors_are_not_alerted(db: PgPool) {
+    common::sign_in(&db).await;
     let (a, sent, _) = memory_alerter();
     let r = app(
         AppState {

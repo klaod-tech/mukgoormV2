@@ -32,6 +32,7 @@ paths:
     get:
       summary: 메모 목록 (최근 50개)
       operationId: listNotes
+      security: [{ session: [] }]
       responses:
         "200":
           description: 목록
@@ -40,9 +41,11 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Note" }
+        "401": { $ref: "#/components/responses/Error" }
     post:
       summary: 메모 만들기
       operationId: createNote
+      security: [{ session: [] }]
       requestBody:
         required: true
         content:
@@ -54,11 +57,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Note" }
+        "401": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
   /api/v1/notes/{id}:
     get:
       summary: 메모 한 건
       operationId: getNote
+      security: [{ session: [] }]
       parameters:
         - name: id
           in: path
@@ -70,11 +75,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Note" }
+        "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/summaries:
     post:
       summary: 메모 요약 (모델 서비스 호출)
       operationId: createSummary
+      security: [{ session: [] }]
       requestBody:
         required: true
         content:
@@ -86,6 +93,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Summary" }
+        "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
