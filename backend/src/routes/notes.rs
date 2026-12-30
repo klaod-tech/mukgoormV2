@@ -8,7 +8,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{error::AppError, AppState};
+use crate::{error::AppError, routes::Body, AppState};
 
 /// DB 한 줄 = 응답 한 건. `sqlx::FromRow`가 SELECT 결과를 이 구조체로 채운다 (JPA 엔티티 매핑과 비슷)
 #[derive(Serialize, sqlx::FromRow)]
@@ -31,6 +31,12 @@ impl NoteCreate {
         if len == 0 || len > 200 {
             return Err(AppError::Validation("title은 1~200자여야 합니다".into()));
         }
+        // PostgreSQL은 글자 칸에 NUL(\0)을 저장하지 못한다. 그대로 넘기면 500이 된다
+        if self.title.contains('\0') || self.body.contains('\0') {
+            return Err(AppError::Validation(
+                "저장할 수 없는 문자가 있습니다".into(),
+            ));
+        }
         Ok(())
     }
 }
@@ -46,7 +52,7 @@ pub async fn list(State(state): State<AppState>) -> Result<Json<Vec<Note>>, AppE
 
 pub async fn create(
     State(state): State<AppState>,
-    Json(input): Json<NoteCreate>,
+    Body(input): Body<NoteCreate>,
 ) -> Result<(StatusCode, Json<Note>), AppError> {
     input.validate()?;
     let note = sqlx::query_as::<_, Note>(

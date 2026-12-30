@@ -147,6 +147,7 @@ async fn model_down_alert_once_then_recovery_via_health(db: PgPool) {
             db: db.clone(),
             model: ModelClient::new("http://127.0.0.1:1"),
             alerts: a.clone(),
+            login_guard: Default::default(),
         },
         &[],
     );
@@ -181,6 +182,7 @@ async fn model_down_alert_once_then_recovery_via_health(db: PgPool) {
             db,
             model: ModelClient::new(&url),
             alerts: a,
+            login_guard: Default::default(),
         },
         &[],
     );
@@ -204,6 +206,7 @@ async fn db_down_is_reported_as_dependency(db: PgPool) {
             db: db.clone(),
             model: ModelClient::new("http://127.0.0.1:1"),
             alerts: a,
+            login_guard: Default::default(),
         },
         &[],
     );
@@ -225,6 +228,7 @@ async fn panic_sends_route_template_without_values(db: PgPool) {
         db,
         model: ModelClient::new("http://127.0.0.1:1"),
         alerts: a,
+        login_guard: Default::default(),
     };
     let r = Router::new()
         .route(
@@ -261,6 +265,7 @@ async fn client_errors_are_not_alerted(db: PgPool) {
             db,
             model: ModelClient::new("http://127.0.0.1:1"),
             alerts: a,
+            login_guard: Default::default(),
         },
         &[],
     );

@@ -1,0 +1,43 @@
+/* 색·간격의 기준값. 강조색(--primary*)과 브랜드색(--brand)은 features/appearance/theme.ts가 덮어쓴다. */
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f3f5;
+  --line: #dce2e7;
+  --line-strong: #87939e;
+  --ink: #202b33;
+  --ink-2: #42515d;
+  --muted: #5b6974;
+  --primary: #18794e;
+  --on-primary: #ffffff;
+  --primary-press: #156a45;
+  --primary-ink: #18794e;
+  --primary-tint: #e8f5ee;
+  --brand: #416b56;
+  --on-brand: #ffffff;
+  --good: #238653;
+  --warn: #8c651f;
+  --warn-tint: #faf0d9;
+  --alert: #b42335;
+  --alert-tint: #fbe9ea;
+  --radius: 18px;
+  --radius-sm: 11px;
+  --sidebar-w: 208px;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #131920;
+  --surface: #1c242d;
+  --surface-2: #252f3a;
+  --line: #405063;
+  --line-strong: #728399;
+  --ink: #f0f4f8;
+  --ink-2: #d0dbe6;
+  --muted: #aebdcd;
+  --good: #78d5a0;
+  --warn: #f1c678;
+  --warn-tint: #3e3422;
+  --alert: #ffbbc1;
+  --alert-tint: #442930;
+}

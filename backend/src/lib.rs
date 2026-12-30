@@ -1,6 +1,7 @@
 //! API 서버의 본체. `main.rs`는 실행만 하고, 라우터는 여기서 만든다 (시험에서 그대로 부르기 위해).
 
 pub mod alerts;
+pub mod auth;
 pub mod config;
 pub mod error;
 pub mod model_client;
@@ -8,6 +9,10 @@ pub mod routes;
 
 use axum::{
     extract::{MatchedPath, Request, State},
+    http::{
+        header::{CONTENT_TYPE, RETRY_AFTER},
+        Method,
+    },
     middleware::{self, Next},
     response::Response,
     routing::get,
@@ -27,6 +32,8 @@ pub struct AppState {
     pub model: model_client::ModelClient,
     /// 장애 알림. 시험에서는 `Alerter::off()`나 메모리로 받는 알리미를 넣는다
     pub alerts: alerts::Alerter,
+    /// 로그인 실패 횟수와 비밀번호 계산 동시 실행 제한
+    pub login_guard: auth::LoginGuard,
 }
 
 /// 이 서버가 여는 경로. contracts/openapi.yaml의 paths와 같아야 한다 (tests/contract.rs가 검사).
@@ -35,6 +42,10 @@ pub const ROUTES: &[&str] = &[
     "/api/v1/notes",
     "/api/v1/notes/{id}",
     "/api/v1/summaries",
+    "/api/v1/auth/signup",
+    "/api/v1/auth/login",
+    "/api/v1/auth/logout",
+    "/api/v1/me",
 ];
 
 pub fn app(state: AppState, cors_origins: &[String]) -> Router {
@@ -46,6 +57,15 @@ pub fn app(state: AppState, cors_origins: &[String]) -> Router {
         )
         .route("/api/v1/notes/{id}", get(routes::notes::get))
         .route("/api/v1/summaries", post(routes::summaries::create))
+        .route("/api/v1/auth/signup", post(routes::auth::signup))
+        .route("/api/v1/auth/login", post(routes::auth::login))
+        .route("/api/v1/auth/logout", post(routes::auth::logout))
+        .route(
+            "/api/v1/me",
+            get(routes::auth::me)
+                .patch(routes::auth::update)
+                .delete(routes::auth::withdraw),
+        )
         // route_layer: 경로가 정해진 뒤에 도는 층. 그래서 경로 틀(MatchedPath)을 알 수 있다.
         // 안쪽(CatchPanic)이 먼저 패닉을 500으로 바꾸고, 바깥(알림)이 그 500을 본다.
         .route_layer(CatchPanicLayer::new())
@@ -58,13 +78,17 @@ pub fn app(state: AppState, cors_origins: &[String]) -> Router {
     if !cors_origins.is_empty() {
         let origins = cors_origins
             .iter()
-            .filter_map(|o| o.parse().ok())
+            // 브라우저가 보내는 출처에는 끝 슬래시가 없다. 주소창에서 복사한 `https://.../`도 받아 준다
+            .filter_map(|o| o.trim_end_matches('/').parse().ok())
             .collect::<Vec<_>>();
         router = router.layer(
             CorsLayer::new()
                 .allow_origin(origins)
-                .allow_methods(tower_http::cors::Any)
-                .allow_headers(tower_http::cors::Any),
+                // 쿠키를 받으려면 "전부 허용(Any)"을 쓸 수 없고 하나씩 적어야 한다
+                .allow_credentials(true)
+                .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
+                .allow_headers([CONTENT_TYPE])
+                .expose_headers([RETRY_AFTER]),
         );
     }
     router
@@ -91,6 +115,7 @@ pub async fn alerts_middleware(
             Some(ErrorKind::DbDown) => alerts::dependency(a, "DB", false, &where_),
             Some(ErrorKind::ModelDown) => alerts::dependency(a, "model", false, &where_),
             Some(ErrorKind::DbError) => alerts::unhandled(a, &method, &route, "DB 오류"),
+            Some(ErrorKind::Internal) => alerts::unhandled(a, &method, &route, "내부 오류"),
             // AppError가 아닌 5xx = 코드가 패닉했다 (CatchPanicLayer가 500으로 바꾼 것)
             None => alerts::unhandled(a, &method, &route, "panic"),
         }

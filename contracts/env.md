@@ -5,7 +5,7 @@
 | `POSTGRES_PASSWORD` | infra (postgres), backend | DB 비밀번호. 비우면 개발용 기본값 | ✅ |
 | `DATABASE_URL` | backend | compose가 `POSTGRES_PASSWORD`로 만들어 넘긴다 | ✅ |
 | `MODEL_URL` | backend | 모델 서비스 주소. compose 안에서는 `http://model:8001` | |
-| `CORS_ORIGINS` | backend | 화면 출처, 쉼표로 구분. 비우면 CORS 헤더 없음 (`*` 금지) | |
+| `CORS_ORIGINS` | backend | 화면 출처, 쉼표로 구분. 비우면 CORS 헤더 없음 (`*` 금지). 적은 출처는 로그인 쿠키를 쓸 수 있으므로 우리 화면 주소만 적는다 | |
 | `PORT` | backend | 기본 8000 | |
 | `MODEL_NAME` | model | 응답에 싣는 모델 이름·버전 (결과마다 어떤 모델로 만들었는지 기록, 운영 점검표 7절) | |
 | `RUST_LOG` | backend | 로그 수준 (예: `info`, `api=debug`) | |
